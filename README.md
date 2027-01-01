@@ -28,6 +28,17 @@ Outras cores não são executadas e geram aviso. Textos precisam virar caminho a
 
 Os valores valem para uma Falcon A1 de 10 W. Teste em retalho antes de usar em outra máquina ou material. Há dois arquivos de teste em `exemplos/`.
 
+### Colocar uma figura sobre uma peça
+1. Com a peça na mesa, importe o SVG da figura. Ela entra num espaço livre.
+2. Com a figura selecionada, ligue **Permitir redimensionar**. Os cantos mudam o tamanho por inteiro; os lados distorcem. Também dá para digitar a largura e a altura.
+3. Selecione a figura e a peça e use **Centralizar**, ou arraste a figura.
+4. Use **Juntar** para que as duas andem como uma só. **Separar** desfaz.
+
+O programa avisa se a gravação passar da borda. Evite redimensionar peças de caixa: os encaixes são feitos para MDF de 3 mm.
+
+### Medir
+Botão **Medir** ou tecla **M**: clique em dois pontos, que grudam em cantos, linhas e centros. **Shift** mantém a medida reta e **Esc** sai. A régua nunca é enviada para a cortadora.
+
 ### Segurança
 - **Nunca deixe a máquina sozinha** e mantenha o botão de emergência ao alcance.
 - O botão PARAR depende do USB. Se o cabo soltar ou a página fechar, a placa pode continuar com até 127 movimentos que já recebeu: use o botão de emergência da cortadora.

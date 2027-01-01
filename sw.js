@@ -1,6 +1,6 @@
 // Guarda os programas no computador para funcionarem sem internet.
 // A versão nova é baixada inteira e só entra quando todas as janelas forem fechadas.
-const VERSAO='1d97c65cd7e9'; // atualizada por ./versao.sh antes de cada envio
+const VERSAO='819ff4707230'; // atualizada por ./versao.sh antes de cada envio
 const NOME='cortes-laser-'+VERSAO;
 const ARQUIVOS=['./','laser/','caixas/','laser/app.webmanifest','caixas/app.webmanifest','vendor/three.min.js','icones/laser.svg','icones/caixas.svg','icones/laser-192.png','icones/laser-512.png','icones/caixas-192.png','icones/caixas-512.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(NOME).then(c=>c.addAll(ARQUIVOS.map(a=>new Request(a,{cache:'reload'}))))));
