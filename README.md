@@ -5,7 +5,16 @@ Página única (HTML + JavaScript, sem servidor) que gera SVG de caixas para cor
 ## Tipos de caixa
 - **Caixas basculantes**: dobradiça lateral (estilo MakerCase) e dobradiça traseira (estilo IntegratedHingeBox do boxes.py).
 - **Caixa fechada**: formato cubo e formato cunha (rampa).
+- **Caixa angular**: cantos facetados com número de paredes configurável (estilo AngledBox do boxes.py), sem tampa, com tampa angular ou com aro e furo.
 - Divisórias internas, largura dos dentes, medidas internas ou externas, chapa de 380 × 300 mm (pode ser ultrapassada) e três modos de corte (peças separadas, agrupado, linha comum).
+
+## Kerf (largura do corte do laser)
+O corte do laser consome um pouco de material e deixa os encaixes folgados. Para compensar:
+1. Clique em **Baixar teste de kerf** e corte o arquivo no mesmo MDF (vermelho = corte, azul = marcação).
+2. Encaixe cada pecinha no furo de mesmo número. O número que entrar firme, sem folga e sem forçar, é o seu kerf.
+3. Digite esse valor no campo **Kerf**. Com 0, nada é compensado.
+
+A compensação vale só no modo **Peças separadas** e na caixa angular: nos modos com linha comum, um único corte serve a duas peças e não há como compensar as duas.
 
 ## Como usar
 Abra o `index.html` no navegador, ou publique no GitHub Pages:
@@ -16,6 +25,6 @@ Abra o `index.html` no navegador, ou publique no GitHub Pages:
 A visualização 3D carrega o Three.js (r128) do cdnjs, então precisa de internet.
 
 ## Créditos e licença
-A dobradiça traseira é um port para JavaScript da lógica do `IntegratedHingeBox` e das arestas `ChestHinge` do projeto
+A dobradiça traseira é um port para JavaScript da lógica do `IntegratedHingeBox` e das arestas `ChestHinge`, e a caixa angular é um port da `AngledBox`, ambas do projeto
 [boxes.py](https://github.com/florianfesti/boxes) (Florian Festi), licenciado sob **GPLv3**.
 Por isso este projeto também é distribuído sob a **GNU GPL v3** (arquivo `LICENSE`).
