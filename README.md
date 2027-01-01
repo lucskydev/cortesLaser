@@ -1,7 +1,8 @@
 # Cortes a laser
 
-Dois programas que rodam no navegador, sem servidor, e funcionam sem internet depois da primeira visita:
+Programas que rodam no navegador, sem servidor, e funcionam sem internet depois da primeira visita:
 
+- **Cortar** (`cortar/`, novo, em teste): importa SVG, define a operação de cada linha, organiza a chapa e executa na **Creality Falcon A1**. Vai substituir o gerenciador.
 - **Gerenciador de cortes** (`laser/`): importa qualquer SVG, organiza as peças na mesa, simula, faz o contorno de conferência, grava, preenche e corta na **Creality Falcon A1** pelo cabo USB.
 - **Gerador de caixas** (`caixas/`): gera SVG de caixas de MDF de 3 mm, com visualização 3D. O botão **Enviar para o laser** coloca as peças na mesa do gerenciador.
 
@@ -16,6 +17,21 @@ Uma versão nova é baixada em segundo plano e só entra depois de fechar todas 
 
 **Linux:** seu usuário precisa ter acesso à porta USB: `sudo usermod -aG dialout $USER`, e reinicie o computador.
 **Windows:** deve funcionar no Chrome ou no Edge, mas ainda não foi testado. Feche o Falcon Design Space antes.
+
+## Cortar (novo, em teste)
+| No SVG | O que faz |
+| --- | --- |
+| Contorno vermelho | Corta |
+| Contorno azul | Grava a linha |
+| Interior preto, ou sem cor definida | Preenche |
+| Contorno preto sem interior, ou outra cor | Corta, com aviso |
+
+- **Operação:** em **Peças**, os botões Cortar, Gravar e Preencher mudam a peça inteira. Em **Linhas** (tecla L), mudam só as linhas selecionadas.
+- **Chapa:** tamanho livre, 380 × 300 mm no início, apoiada no canto inferior esquerdo. Nada fora da área da máquina (381 × 305 mm) é executado.
+- **Material:** lista com espessura, kerf, velocidade, potência e passadas. Mudanças valem só no trabalho até clicar em **Guardar no material**.
+- **Kerf:** ligue **Compensar o kerf** por peça. Deixe desligado se o SVG já vier compensado, como o do gerador de caixas. Linhas que se tocam ou abertas não são compensadas, e há aviso.
+- **Arquivos:** o `.cortes` deste programa é diferente do usado pelo gerenciador antigo; um não abre o do outro.
+- Não use os dois ao mesmo tempo: só um consegue abrir a porta da cortadora.
 
 ## Gerenciador de cortes
 | No SVG | O que faz | MDF 3 mm (padrão) |
@@ -65,8 +81,8 @@ A compensação vale só no modo **Peças separadas** e na caixa angular: nos mo
 ## Para quem for alterar
 - Rode `./versao.sh` antes de cada commit que mude os programas. Sem isso, quem já instalou não recebe a mudança.
 - `testes/falcon-simulada.js` simula a cortadora no navegador; `testes/quadrados-referencia.gcode` é o G-code do Falcon Design Space usado como referência.
-- `comum/` tem a base dos novos programas (Gerar, Desenhar e Cortar), ainda sem tela: `geometria.js`, `svg.js`, `pecas.js`, `gcode.js` e `arquivos.js`. Os dois programas atuais não a usam.
-- Os testes dessa base ficam em `http://localhost:8000/testes/base-comum.html`.
+- `comum/` tem a base dos novos programas (Gerar, Desenhar e Cortar), usada por `cortar/`. O gerenciador e o gerador atuais não a usam.
+- Os testes dessa base ficam em `http://localhost:8000/testes/base-comum.html`; os da tela, em `testes/cortar-tela.js`.
 - Para testar no computador: `python3 -m http.server`, e abra `http://localhost:8000/`.
 
 ## Créditos e licença

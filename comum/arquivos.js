@@ -29,12 +29,12 @@ const GRAVA={
  caixa:d=>({campos:d.campos}),
  desenho:d=>({pecas:gravaPecas(d.pecas)}),
  // leva o desenho inteiro, para abrir na etapa Desenhar mesmo sem o arquivo .desenho
- corte:d=>({desenho:gravaPecas(d.pecas),folha:{w:d.folha.w,h:d.folha.h},material:d.material,chapa:d.chapa.map(c=>({id:c.id,peca:c.peca.id,x:c.cx,y:c.cy,giro:c.rot,kerf:c.kerf,itens:Object.fromEntries(Object.entries(c.itens).map(([k,i])=>[k,copia(i,['op','v','p','n'])]))}))}) };
+ corte:d=>({desenho:gravaPecas(d.pecas),folha:{w:d.folha.w,h:d.folha.h},material:d.material,chapa:d.chapa.map(c=>({id:c.id,peca:c.peca.id,x:c.cx,y:c.cy,giro:c.rot,kerf:c.kerf,...(c.grupo?{grupo:c.grupo}:{}),itens:Object.fromEntries(Object.entries(c.itens).map(([k,i])=>[k,copia(i,['op','v','p','n'])]))}))}) };
 const LE={
  caixa:d=>{ const e=Object.entries(O(d.campos)); ok(e.length&&e.length<200); return{campos:Object.fromEntries(e.map(([k,v])=>[ID(k),typeof v==='number'?N(v):typeof v==='boolean'?v:T(v)]))} },
  desenho:d=>({pecas:lePecas(d.pecas)}),
  corte:d=>{ const pecas=lePecas(d.desenho),P=new Map(pecas.map(p=>[p.id,p])); O(d.folha);
-  return{pecas,folha:{w:N(d.folha.w,...LIM.chapa),h:N(d.folha.h,...LIM.chapa)},material:lerMaterial(d.material),chapa:unico(A(d.chapa,5000).map(c=>{const p=ok(P.get(O(c).peca));return colocar(p,{id:ID(c.id),x:N(c.x),y:N(c.y),giro:N(c.giro,-360,360),kerf:B(c.kerf),itens:leItens(c.itens,p)})}))} } };
+  return{pecas,folha:{w:N(d.folha.w,...LIM.chapa),h:N(d.folha.h,...LIM.chapa)},material:lerMaterial(d.material),chapa:unico(A(d.chapa,5000).map(c=>{const p=ok(P.get(O(c).peca)),q=colocar(p,{id:ID(c.id),x:N(c.x),y:N(c.y),giro:N(c.giro,-360,360),kerf:B(c.kerf),itens:leItens(c.itens,p)});ok(q.forma.ents.length);if(c.grupo!==undefined)q.grupo=ID(c.grupo);return q}))} } };
 
 /* ---------- uso ---------- */
 /* tipo 'caixa': {campos:{nome:valor}}. 'desenho': {pecas}. 'corte': {pecas,folha:{w,h},material,chapa}, com as peças colocadas em chapa.

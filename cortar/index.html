@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'">
+<title>Cortar</title>
+<link rel="icon" href="../icones/cortar.svg"><link rel="apple-touch-icon" href="../icones/cortar-192.png">
+<link rel="manifest" href="app.webmanifest"><meta name="theme-color" content="#8f2f1f">
+<style>
+:root{--bg:#eef0ed;--sup:#fff;--tx:#1d2321;--tx2:#56615d;--ln:#d0d7d3;--ac:#0b6b57;--act:#fff;--er:#b3261e;--av:#8a5300;--avbg:#fdf3e0}
+@media(prefers-color-scheme:dark){:root{--bg:#151917;--sup:#1e2422;--tx:#e7ece9;--tx2:#a3afaa;--ln:#36403c;--ac:#4cc3a5;--act:#08201a;--er:#ff8a80;--av:#f3c06b;--avbg:#33291a}}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,"Noto Sans",sans-serif;display:grid;grid-template-rows:auto 1fr;overflow:hidden}
+header{background:var(--sup);border-bottom:1px solid var(--ln);padding:9px 16px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+h1{font-size:17px;margin:0 12px 0 0}
+header .esp{flex:1}
+button{font:inherit;font-weight:600;padding:7px 13px;border-radius:7px;border:1px solid var(--ln);background:var(--sup);color:var(--tx);cursor:pointer}
+button.p{background:var(--ac);border-color:var(--ac);color:var(--act)}
+button:disabled{opacity:.42;cursor:default}
+button:focus-visible,input:focus-visible,#tela:focus-visible{outline:3px solid #1f6fd6;outline-offset:1px}
+main{display:grid;grid-template-columns:1fr 316px;min-height:0}
+#area{position:relative;min-width:0;min-height:0;background:#c9cfcb}
+#tela{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;user-select:none}
+#vazio{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:12px;text-align:center;color:#2b3330;pointer-events:none}
+#vazio p{margin:0;max-width:34ch;background:#f7f5efee;padding:10px 14px;border-radius:8px}
+#area.solta::after{content:"Solte os arquivos SVG aqui";position:absolute;inset:12px;border:3px dashed #0b6b57;border-radius:10px;background:#ffffffc9;color:#0b6b57;font-weight:700;font-size:20px;display:grid;place-content:center;pointer-events:none}
+aside{background:var(--sup);border-left:1px solid var(--ln);overflow:auto;padding:14px 16px}
+aside section{padding-bottom:14px;margin-bottom:14px;border-bottom:1px solid var(--ln)}
+aside section:last-child{border:0;margin:0}
+h2{font-size:15px;margin:0 0 8px}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.g2 button{padding:7px 6px}
+label{font-size:13px;color:var(--tx2)}
+label input{width:100%;font:inherit;font-size:15px;padding:6px;border:1px solid var(--ln);border-radius:6px;background:var(--bg);color:var(--tx)}
+.nota{color:var(--tx2);margin:6px 0 0;font-size:14px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+td{padding:4px 0}td:last-child{text-align:right;color:var(--tx2)}
+.cor{display:inline-block;width:13px;height:13px;border-radius:3px;margin-right:8px;vertical-align:-2px;border:1px solid #8888}
+#avisos div{background:var(--avbg);color:var(--av);border-radius:7px;padding:8px 10px;margin-bottom:8px;font-size:14px;overflow-wrap:anywhere}
+#avisos .er{color:var(--er)}
+#avisos .ok{background:none;color:var(--ac);padding:0;font-weight:600}
+#avisos button{font-size:13px;padding:3px 9px;margin-top:6px;display:block}
+kbd{font:12px ui-monospace,monospace;border:1px solid var(--ln);border-radius:4px;padding:1px 5px}
+.at{font-size:13px;color:var(--tx2);display:grid;grid-template-columns:auto 1fr;gap:4px 10px;align-items:center}
+@media(max-width:760px){body{overflow:auto;height:auto}main{grid-template-columns:1fr}#area{height:62vh}aside{border:0}}
+[hidden]{display:none!important}
+#edita{display:flex;gap:8px}
+#camadas,#camadas canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#area.sim #tela,#area.sim #camadas{height:calc(100% - 74px)}
+#tocador{position:absolute;left:12px;right:12px;bottom:12px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:var(--sup);border:1px solid var(--ln);border-radius:9px;padding:8px 12px}
+#tocador input{flex:1;min-width:120px;accent-color:var(--ac)}#relogio{font-variant-numeric:tabular-nums;min-width:104px;text-align:right}#play{min-width:92px}
+select{font:inherit;padding:5px;border:1px solid var(--ln);border-radius:6px;background:var(--bg);color:var(--tx)}
+#aj th{font-size:12px;font-weight:400;color:var(--tx2);text-align:left;padding:0 0 4px}#aj td{padding:3px 6px 3px 0;text-align:left;color:var(--tx)}#aj td:last-child{padding-right:0}
+#aj input[type=number]{width:100%;min-width:0;font:inherit;padding:5px;border:1px solid var(--ln);border-radius:6px;background:var(--bg);color:var(--tx)}#aj label{display:flex;gap:6px;align-items:center;white-space:nowrap;color:var(--tx);font-size:14px}#aj label input{width:16px;height:16px;flex:none}
+#aj{table-layout:fixed}#aj input[type=number]{appearance:textfield}#aj input[type=number]::-webkit-inner-spin-button{display:none}#aj label input{margin:0}#aj .cor{flex:none}
+input.ruim{border-color:var(--er)!important;outline:1px solid var(--er)}
+#parar,#cvai{background:#b3261e;border-color:#b3261e;color:#fff}#parar{padding:7px 24px}#parar:disabled{opacity:.5}
+.sit{float:right;font-size:14px;color:var(--tx2)}.sit.ok{color:var(--ac)}.nota.er{color:var(--er);font-weight:600}.nota.ok{color:var(--ac);font-weight:600}
+label.chk{display:flex;gap:9px;align-items:flex-start;font-size:14px;color:var(--tx)}label.chk input{width:17px;height:17px;margin:2px 0 0;flex:none}label select{width:100%}
+#corrida{position:absolute;left:12px;right:12px;bottom:12px;display:flex;gap:14px;align-items:center;background:var(--sup);border:1px solid var(--ln);border-radius:9px;padding:8px 12px}#corrida progress{flex:1;height:12px;accent-color:#b3261e}#relogio2{font-variant-numeric:tabular-nums}#bpausa{min-width:104px}
+#log{white-space:pre-wrap;height:190px;overflow:auto;margin:8px 0;font:12px/1.5 ui-monospace,monospace;overflow-wrap:anywhere}summary{cursor:pointer;font-weight:600}
+dialog{max-width:440px;border:1px solid var(--ln);border-radius:12px;background:var(--sup);color:var(--tx);padding:20px}dialog::backdrop{background:#000a}dialog h2{font-size:19px}dialog th{text-align:left;font-weight:400;font-size:13px;color:var(--tx2)}dialog td{text-align:left!important;color:var(--tx)!important}dialog #cav div{background:var(--avbg);color:var(--av);border-radius:7px;padding:8px 10px;margin:10px 0}dialog .chk{margin-top:14px}
+[inert]{opacity:.5}
+#med[aria-pressed=true]{background:#1f4f8f;border-color:#1f4f8f;color:#fff}
+#leitura{position:absolute;right:12px;top:12px;background:var(--sup);color:var(--tx);border:1px solid var(--ln);border-radius:9px;padding:8px 14px;font-variant-numeric:tabular-nums;pointer-events:none}#leitura b{font-size:18px}
+#rednota{color:var(--av)}
+#area.mede #tela,#area.mede .pc{cursor:crosshair}
+h1{line-height:1.2}h1 small{display:block;font-size:12px;font-weight:400;color:var(--tx2);max-width:210px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}h1 small:empty{display:none}
+.menu{position:relative}#lproj{position:absolute;z-index:5;left:0;top:calc(100% + 6px);background:var(--sup);border:1px solid var(--ln);border-radius:9px;padding:6px;display:grid;min-width:270px;white-space:nowrap;box-shadow:0 8px 24px #0004}#lproj button{border:0;text-align:left;display:flex;justify-content:space-between;gap:14px;align-items:center}#lproj button:hover:not(:disabled){background:var(--bg)}#lproj kbd{font-weight:400}
+.seg{display:flex}.seg button{border-radius:0}.seg button:first-child{border-radius:7px 0 0 7px}.seg button:last-child{border-radius:0 7px 7px 0;border-left:0}.seg [aria-pressed=true]{background:var(--ac);border-color:var(--ac);color:var(--act)}
+#opb{display:grid;grid-template-columns:auto auto auto;gap:6px}#opb button{padding:7px 4px;font-size:14px;white-space:nowrap}#opb .cor{margin-right:5px}#opb [aria-pressed=true]{outline:2px solid var(--ac);border-color:var(--ac)}
+.lm{display:grid;grid-template-columns:1fr auto auto;gap:8px}.lm select{min-width:0;width:100%}.lm button{padding:6px 9px}.nota:empty{display:none}
+#area.linhas .pc{cursor:pointer}
+.pc{cursor:move}
+.cv path{fill:none;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.cv .corte{stroke:#e00000;stroke-width:1.4}.cv .grava{stroke:#0033e6;stroke-width:1.4}.cv .preenche{fill:#1b1b1b}
+</style>
+</head>
+<body>
+<header>
+ <h1>Cortar<small id="nproj"></small></h1>
+ <button class="p" id="abrir">Importar SVG</button><input type="file" id="arq" accept=".svg,image/svg+xml,.desenho,.cortes" multiple hidden>
+ <span id="edita"><span class="menu"><button id="mproj" aria-haspopup="menu" aria-expanded="false">Arquivo ▾</button><span id="lproj" role="menu" hidden><button role="menuitem" id="pnovo">Novo</button><button role="menuitem" id="pabrir">Abrir… <kbd>Ctrl O</kbd></button><button role="menuitem" id="psalvar">Salvar <kbd>Ctrl S</kbd></button><button role="menuitem" id="pcomo">Salvar como… <kbd>Ctrl Shift S</kbd></button><button role="menuitem" id="pexp" title="Com as posições, as operações e o kerf já aplicado">Exportar SVG para outro programa…</button></span></span><input type="file" id="arqp" accept=".cortes" hidden><button id="desf" title="Ctrl+Z">Desfazer</button><button id="ref" title="Ctrl+Shift+Z">Refazer</button></span>
+ <span class="seg" role="group" aria-label="O que selecionar"><button id="mpec" aria-pressed="true" title="Selecionar peças inteiras">Peças</button><button id="mlin" aria-pressed="false" title="Selecionar linhas, para mudar a operação (tecla L)">Linhas</button></span><span class="esp"></span><span id="nova" class="nota" hidden>Nova versão pronta: feche e abra o programa.</span>
+ <button id="parar" hidden title="Tecla Esc, durante um movimento">PARAR</button><button id="med" aria-pressed="false" title="Tecla M">Medir</button><button id="sim">Simular</button><button id="exec" class="p">Executar…</button><button id="volt" hidden>Voltar a organizar</button>
+ <button id="zmenos" aria-label="Diminuir zoom">−</button><button id="zmais" aria-label="Aumentar zoom">+</button><button id="zmesa">Ver a mesa</button>
+</header>
+<main>
+ <div id="area">
+  <svg id="tela" tabindex="0" role="application" aria-label="Mesa da cortadora"><g id="mundo" transform="scale(1,-1)"><g id="mesa"></g><g id="pecas"></g><g id="marcas"></g></g><g id="rot"></g><g id="regua"></g></svg>
+  <div id="leitura" role="status" hidden></div>
+  <div id="camadas" hidden><canvas id="cv0"></canvas><canvas id="cv1"></canvas><canvas id="cv2"></canvas></div>
+  <div id="tocador" hidden><button id="play" class="p">Iniciar</button><input id="tempo" type="range" min="0" max="1000" value="0" aria-label="Momento da simulação"><span id="relogio"></span><label>Ritmo <select id="ritmo"><option value="1">1×</option><option value="10">10×</option><option value="50" selected>50×</option><option value="200">200×</option></select></label></div>
+  <div id="corrida" hidden><button id="bpausa">Pausar</button><progress id="prog" max="1" value="0"></progress><span id="relogio2"></span></div>
+  <div id="vazio"><p>Importe um SVG, ou arraste os arquivos para cá.</p></div>
+ </div>
+ <aside>
+  <section id="pmaq"><h2>Cortadora <span class="sit" id="mest"></span></h2>
+   <label class="chk"><input type="checkbox" id="mseg"> <span>Tampa fechada, mesa livre de obstáculos e botão de emergência ao alcance.</span></label>
+   <div class="g2"><button id="bcon">Conectar</button><button id="bcanto">Ir ao canto</button></div>
+   <div class="g2"><label>Contorno<select id="cforma"><option value="ret">Retângulo</option><option value="real">Das peças</option></select></label><button id="bcont" style="align-self:end">Contornar</button></div>
+   <label class="chk" style="margin-top:8px"><input type="checkbox" id="cluz"> <span>Ponto de luz fraco no contorno (laser a 1%)</span></label>
+   <p class="nota" id="mmsg" role="status" hidden></p></section>
+  <section id="pav"><h2>Avisos</h2><div id="avisos" role="status"></div></section>
+  <section id="psim" hidden><h2 id="simtit">Simulação</h2><table id="res"></table><p class="nota" id="resn"></p><div class="g2" id="psalva" style="grid-template-columns:1fr"><button id="salvar">Salvar G-code</button></div>
+   <p class="nota" id="agora" role="status"></p></section>
+  <section id="ppeca"><h2 id="tsel">Nenhuma peça selecionada</h2>
+   <div class="g3"><label>X (mm)<input id="px" type="number" step="0.1"></label><label>Y (mm)<input id="py" type="number" step="0.1"></label><label>Ângulo (°)<input id="pa" type="number" step="1"></label></div>
+   <p class="nota" id="tam"></p>
+   <div class="g2"><button id="g90">Girar 90°</button><button id="dup">Duplicar</button><button id="jun">Juntar</button><button id="sep">Separar</button><button id="cen" title="Alinha o centro das menores com o centro da peça maior">Centralizar</button><button id="exc">Excluir</button></div>
+   <label class="chk" style="margin-top:12px"><input type="checkbox" id="pk"> <span>Compensar o kerf <small id="pkv"></small></span></label><p class="nota" id="pkn"></p>
+  </section>
+  <section id="pop"><h2 id="opt">Operação</h2><div id="opb"><button data-op="corte"><span class="cor" style="background:#e00000"></span>Cortar</button><button data-op="grava"><span class="cor" style="background:#0033e6"></span>Gravar</button><button data-op="preenche"><span class="cor" style="background:#1b1b1b"></span>Preencher</button></div><p class="nota" id="opn"></p>
+  </section>
+  <section id="pops"><h2>O que será feito</h2><table id="ops"></table></section>
+  <section id="pfo"><h2>Chapa</h2><div class="g3"><label>Largura (mm)<input id="fw" type="number" step="1"></label><label>Altura (mm)<input id="fh" type="number" step="1"></label><button id="fp" style="align-self:end">Padrão</button></div><p class="nota" id="fn"></p></section>
+  <section id="paj"><h2>Material</h2><div class="lm"><select id="ms" aria-label="Material"></select><button id="mn" title="Cria uma cópia deste material">Novo</button><button id="mx" title="Apaga este material da lista">Apagar</button></div>
+   <div class="g3" style="margin:8px 0 10px;grid-template-columns:2fr 1fr 1fr"><label>Nome<input id="mnome" maxlength="60" autocomplete="off"></label><label>Espessura<input id="espessura" type="number" step="0.1"></label><label>Kerf (mm)<input id="kerf" type="number" step="0.01"></label></div>
+   <table id="aj"><thead><tr><th style="width:40%">Fazer</th><th style="width:25%">mm/min</th><th>Pot. %</th><th>Vezes</th></tr></thead><tbody></tbody></table>
+   <div class="g2"><label>Entre linhas (mm)<input id="intv" type="number" step="0.01"></label><label>Sobra lateral (mm)<input id="sobra" type="number" step="0.1"></label></div>
+   <p class="nota" id="ajn"></p><div class="g2" style="grid-template-columns:1fr"><button id="mg" class="p">Guardar no material</button></div><div class="g2" style="grid-template-columns:1fr"><button id="mv">Desfazer mudanças do material</button></div></section>
+  <section id="plog"><details><summary>Registro da cortadora</summary><div id="log"></div><button id="slog">Salvar registro</button></details></section>
+  <section id="pat"><h2>Atalhos</h2><div class="at">
+   <kbd>setas</kbd><span>mover 1 mm (Shift 10, Alt 0,1)</span><kbd>R</kbd><span>girar 90°</span><kbd>Ctrl D</kbd><span>duplicar</span><kbd>Del</kbd><span>excluir</span><kbd>Ctrl A</kbd><span>selecionar tudo</span><kbd>Shift clique</kbd><span>somar à seleção</span><kbd>L</kbd><span>alternar entre peças e linhas</span><kbd>M</kbd><span>medir (Shift: reto, Esc: sair)</span><kbd>roda</kbd><span>zoom</span><kbd>botão direito</kbd><span>arrastar a vista</span></div></section>
+ </aside>
+</main>
+<dialog id="conf" aria-labelledby="ctit"><h2 id="ctit">Ligar o laser?</h2><p id="ctempo"></p><table id="ctab"></table><div id="cav"></div>
+ <label class="chk"><input type="checkbox" id="cok"> <span>A chapa está no lugar e em foco, a exaustão está ligada, a tampa está fechada e vou ficar ao lado da máquina até o fim.</span></label>
+ <p class="nota">PARAR na tela depende do USB. Em emergência, use o botão da própria cortadora.</p><div class="g2"><button id="cnao">Cancelar</button><button id="cvai" disabled>Ligar e executar</button></div></dialog>
+<dialog id="dsalva" aria-labelledby="dst"><h2 id="dst">Salvar as mudanças?</h2><p>O trabalho atual tem mudanças que ainda não foram salvas.</p><div class="g2"><button id="dscan">Cancelar</button><button id="dsnao">Não salvar</button></div><div class="g2" style="grid-template-columns:1fr"><button id="dssim" class="p">Salvar</button></div></dialog>
+<script type="module" src="app.js"></script>
+</body>
+</html>
