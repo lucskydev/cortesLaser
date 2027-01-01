@@ -65,6 +65,8 @@ A compensação vale só no modo **Peças separadas** e na caixa angular: nos mo
 ## Para quem for alterar
 - Rode `./versao.sh` antes de cada commit que mude os programas. Sem isso, quem já instalou não recebe a mudança.
 - `testes/falcon-simulada.js` simula a cortadora no navegador; `testes/quadrados-referencia.gcode` é o G-code do Falcon Design Space usado como referência.
+- `comum/` tem a base dos novos programas (Gerar, Desenhar e Cortar), ainda sem tela: `geometria.js`, `svg.js`, `pecas.js`, `gcode.js` e `arquivos.js`. Os dois programas atuais não a usam.
+- Os testes dessa base ficam em `http://localhost:8000/testes/base-comum.html`.
 - Para testar no computador: `python3 -m http.server`, e abra `http://localhost:8000/`.
 
 ## Créditos e licença

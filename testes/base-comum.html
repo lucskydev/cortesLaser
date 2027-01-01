@@ -1,0 +1,4 @@
+<!DOCTYPE html><html lang="pt-BR"><meta charset="utf-8"><title>Testes da base comum</title>
+<style>body{font:15px/1.6 system-ui;margin:24px;max-width:900px}li.ok{color:#0b6b57}li.er{color:#b3261e;font-weight:600}</style>
+<h1>Testes da base comum</h1><p id="t">Rodando…</p><ol id="l"></ol>
+<script type="module">import{rodar}from'./base-comum.js';const r=await rodar(),e=r.filter(x=>x[1]).length;for(const[n,m]of r){const i=document.createElement('li');i.className=m?'er':'ok';i.textContent=n+(m?': '+m:'');l.append(i)}t.textContent=e?e+' falharam.':'Todos os '+r.length+' passaram.'</script></html>
