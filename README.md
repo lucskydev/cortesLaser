@@ -36,6 +36,9 @@ Os valores valem para uma Falcon A1 de 10 W. Teste em retalho antes de usar em o
 
 O programa avisa se a gravação passar da borda. Evite redimensionar peças de caixa: os encaixes são feitos para MDF de 3 mm.
 
+### Salvar o projeto
+No menu **Projeto**, use **Salvar** (Ctrl+S) e **Abrir** (Ctrl+O). O arquivo `.cortes` guarda as peças, posições, tamanhos, gravações juntadas e os ajustes de velocidade e potência. Também dá para abrir arrastando o arquivo para a mesa. O histórico do Desfazer, a régua e a conferência do contorno não são salvos.
+
 ### Medir
 Botão **Medir** ou tecla **M**: clique em dois pontos, que grudam em cantos, linhas e centros. **Shift** mantém a medida reta e **Esc** sai. A régua nunca é enviada para a cortadora.
 

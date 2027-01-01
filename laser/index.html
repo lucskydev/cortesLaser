@@ -69,6 +69,8 @@ dialog{max-width:440px;border:1px solid var(--ln);border-radius:12px;background:
 #leitura{position:absolute;right:12px;top:12px;background:var(--sup);color:var(--tx);border:1px solid var(--ln);border-radius:9px;padding:8px 14px;font-variant-numeric:tabular-nums;pointer-events:none}#leitura b{font-size:18px}
 #rednota{color:var(--av)}
 #area.mede #tela,#area.mede .pc{cursor:crosshair}
+h1{line-height:1.2}h1 small{display:block;font-size:12px;font-weight:400;color:var(--tx2);max-width:210px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}h1 small:empty{display:none}
+.menu{position:relative}#lproj{position:absolute;z-index:5;left:0;top:calc(100% + 6px);background:var(--sup);border:1px solid var(--ln);border-radius:9px;padding:6px;display:grid;min-width:270px;white-space:nowrap;box-shadow:0 8px 24px #0004}#lproj button{border:0;text-align:left;display:flex;justify-content:space-between;gap:14px;align-items:center}#lproj button:hover:not(:disabled){background:var(--bg)}#lproj kbd{font-weight:400}
 .pc{cursor:move}
 .cv path{fill:none;stroke-linejoin:round;vector-effect:non-scaling-stroke}
 .cv .corte{stroke:#e00000;stroke-width:1.4}.cv .grava{stroke:#0033e6;stroke-width:1.4}.cv .preenche{fill:#1b1b1b}
@@ -76,9 +78,9 @@ dialog{max-width:440px;border:1px solid var(--ln);border-radius:12px;background:
 </head>
 <body>
 <header>
- <h1>Gerenciador de cortes</h1>
- <button class="p" id="abrir">Importar SVG</button><input type="file" id="arq" accept=".svg,image/svg+xml" multiple hidden>
- <span id="edita"><button id="desf" title="Ctrl+Z">Desfazer</button><button id="ref" title="Ctrl+Shift+Z">Refazer</button></span>
+ <h1>Gerenciador de cortes<small id="nproj"></small></h1>
+ <button class="p" id="abrir">Importar SVG</button><input type="file" id="arq" accept=".svg,image/svg+xml,.cortes" multiple hidden>
+ <span id="edita"><span class="menu"><button id="mproj" aria-haspopup="menu" aria-expanded="false">Projeto ▾</button><span id="lproj" role="menu" hidden><button role="menuitem" id="pnovo">Novo</button><button role="menuitem" id="pabrir">Abrir… <kbd>Ctrl O</kbd></button><button role="menuitem" id="psalvar">Salvar <kbd>Ctrl S</kbd></button><button role="menuitem" id="pcomo">Salvar como… <kbd>Ctrl Shift S</kbd></button></span></span><input type="file" id="arqp" accept=".cortes" hidden><button id="desf" title="Ctrl+Z">Desfazer</button><button id="ref" title="Ctrl+Shift+Z">Refazer</button></span>
  <span class="esp"></span><span id="nova" class="nota" hidden>Nova versão pronta: feche e abra o programa.</span>
  <button id="parar" hidden title="Tecla Esc, durante um movimento">PARAR</button><button id="med" aria-pressed="false" title="Tecla M">Medir</button><button id="sim">Simular</button><button id="exec" class="p">Executar…</button><button id="volt" hidden>Voltar a organizar</button>
  <button id="zmenos" aria-label="Diminuir zoom">−</button><button id="zmais" aria-label="Aumentar zoom">+</button><button id="zmesa">Ver a mesa</button>
@@ -124,6 +126,7 @@ dialog{max-width:440px;border:1px solid var(--ln);border-radius:12px;background:
 <dialog id="conf" aria-labelledby="ctit"><h2 id="ctit">Ligar o laser?</h2><p id="ctempo"></p><table id="ctab"></table><div id="cav"></div>
  <label class="chk"><input type="checkbox" id="cok"> <span>O MDF está no lugar e em foco, a exaustão está ligada, a tampa está fechada e vou ficar ao lado da máquina até o fim.</span></label>
  <p class="nota">PARAR na tela depende do USB. Em emergência, use o botão da própria cortadora.</p><div class="g2"><button id="cnao">Cancelar</button><button id="cvai" disabled>Ligar e executar</button></div></dialog>
+<dialog id="dsalva" aria-labelledby="dst"><h2 id="dst">Salvar as mudanças?</h2><p>O projeto atual tem mudanças que ainda não foram salvas.</p><div class="g2"><button id="dscan">Cancelar</button><button id="dsnao">Não salvar</button></div><div class="g2" style="grid-template-columns:1fr"><button id="dssim" class="p">Salvar</button></div></dialog>
 <div id="fabrica"></div>
 <script>
 'use strict';
@@ -326,7 +329,7 @@ function posicionar(nv){ const oc=pecas.map(p=>limites(p).m),b=uniao(nv.map(p=>l
   if(!t){t=[MX+15,yl];yl+=H+2;f++} moveP(p,t[0]-q[0],t[1]-q[1]);oc.push(limites(p).m) }
  return f?f+(f>1?' peças não couberam':' peça não coube')+' na mesa e '+(f>1?'ficaram':'ficou')+' ao lado, à direita.':'As peças foram reorganizadas para caber na mesa.' }
 
-async function importar(arqs){ if(fase==='ocupada')return; if(SIM)sair(); const ant=foto(); let novo=false; const nsel=new Set();
+async function importar(arqs){ if(fase==='ocupada')return; if(SIM)sair(); const pj=[...arqs].find(a=>/\.cortes$/i.test(a.name)); if(pj){if(await podeTrocar())await abrirArqProj(pj);return} const ant=foto(); let novo=false; const nsel=new Set();
  for(const a of arqs){ const av=[]; try{ const r=lerSVG(await a.text()); av.push(...r.av); if(!r.ents.length)av.push('Nada para executar: o arquivo não tem contorno vermelho, contorno azul nem preenchimento preto.');
    else{ const nv=agrupar(r.ents).map(e=>novaPeca(e,a.name)); const m=posicionar(nv); if(m)av.push(m); pecas.push(...nv); nv.forEach(p=>nsel.add(p.id)); novo=true } }
   catch(e){ console.warn(e); av.push('Não consegui abrir: '+e.message) }
@@ -337,6 +340,33 @@ async function importar(arqs){ if(fase==='ocupada')return; if(SIM)sair(); const 
 function ligaGerador(){ if(!/^https?:$/.test(location.protocol))return; const receber=i=>importar([new File([i.svg],String(i.nome||'caixa.svg').slice(0,120),{type:'image/svg+xml'})]), ok=i=>i&&typeof i.svg==='string'&&i.svg.length<2e7;
  const id=Math.random().toString(36).slice(2), c=new BroadcastChannel('cortes-laser'); c.onmessage=e=>{const d=e.data||{}; if(d.tipo==='quem')c.postMessage({tipo:'aqui',id,ocupado:fase==='ocupada'}); else if(d.tipo==='svg'&&d.para===id&&ok(d)&&fase!=='ocupada')receber(d)};
  try{ const t=localStorage.getItem('envio-laser'); if(t){localStorage.removeItem('envio-laser');const i=JSON.parse(t);if(ok(i)&&Date.now()-i.t<36e5)receber(i)} }catch(e){console.error(e)} }
+
+/* ---------- projeto: salvar e reabrir ---------- */
+let PROJ={nome:'',arq:null}, salvo='';
+const marca=()=>JSON.stringify([arranjo(),pecas.map(p=>p.livre),AJ]), sujo=()=>pecas.length>0&&marca()!==salvo;
+// guarda os pontos exatos, para o G-code sair idêntico, e a curva original, para redimensionar sem perder qualidade
+function projetoTexto(){ const F=[],ix=new Map(), forma=b=>{ if(!ix.has(b)){ix.set(b,F.length);F.push(b.ents.map(e=>({op:e.op,regra:e.regra==='evenodd'?'evenodd':'nonzero',linhas:e.subs.map(t=>({f:t.closed,p:t.pts,i:t.src.s.ini,g:t.src.s.seg,z:t.src.s.closed,m:['a','b','c','d','e','f'].map(k=>t.src.M[k])}))})))} return ix.get(b) };
+ const P=pecas.map(p=>({forma:forma(p.base),x:p.cx,y:p.cy,giro:p.rot,sx:p.sx,sy:p.sy,livre:p.livre,arq:p.arq,...(p.partes?{partes:p.partes}:{}),sel:sel.has(p.id)}));
+ return JSON.stringify({tipo:'cortes-laser',versao:1,salvo:new Date().toISOString(),formas:F,pecas:P,ajustes:AJ,avisos:avisosArq,vista,contorno:$('cforma').value}) }
+function lerProjeto(txt){ const ruim=()=>{throw Error('o arquivo está danificado ou não é um projeto do gerenciador.')}, ok=v=>v||ruim(), N=(v,a=-1e5,b=1e5)=>(typeof v==='number'&&Number.isFinite(v)&&v>=a&&v<=b)?v:ruim(), par=q=>Array.isArray(q)&&q.length===2?[N(q[0],-1e9,1e9),N(q[1],-1e9,1e9)]:ruim(), A=(v,m=2e5)=>Array.isArray(v)&&v.length<=m?v:ruim();
+ let d; try{d=JSON.parse(txt)}catch(e){ruim()} ok(d&&d.tipo==='cortes-laser'); if(!(d.versao<=1))throw Error('o projeto foi salvo por uma versão mais nova do gerenciador. Atualize o programa.');
+ const F=A(d.formas).map(f=>{ const ents=A(f).map(e=>{ ok(OPS.includes(e.op)); return{op:e.op,regra:e.regra==='evenodd'?'evenodd':'nonzero',subs:A(e.linhas).map(o=>{ const g=A(o.g).map(q=>(A(q).length===2||q.length===6)?q.map(v=>N(v,-1e9,1e9)):ruim()),m=A(o.m).length===6?o.m.map(v=>N(v,-1e9,1e9)):ruim(),S={ini:par(o.i),seg:g,closed:!!o.z},M={a:m[0],b:m[1],c:m[2],d:m[3],e:m[4],f:m[5]}; const pts=A(o.p).map(par); ok(pts.length>1); return{closed:!!o.f,pts,src:{s:S,M}} })} }); ok(ents.length&&ents.every(e=>e.subs.length)); const b=caixa(ents.flatMap(e=>e.subs.map(t=>t.pts))); b.forEach(v=>N(v)); return{ents,w:b[2]-b[0],h:b[3]-b[1]} });
+ const s=new Set(),P=A(d.pecas,5000).map(q=>{ const base=ok(F[q.forma]),p={id:prox++,forma:base,base,sx:1,sy:1,livre:!!q.livre,cx:N(q.x),cy:N(q.y),rot:((N(q.giro)%360)+360)%360,arq:String(q.arq||'').slice(0,200)}; const sx=N(q.sx,1e-4,1e5),sy=N(q.sy,1e-4,1e5); N(base.w*sx,0,MAXT*1.01);N(base.h*sy,0,MAXT*1.01); if(sx!==1||sy!==1)escalar(p,sx,sy); if(q.partes){p.partes=A(q.partes).map(v=>Number.isInteger(v)?N(v,1):ruim());ok(p.partes.reduce((a,b)=>a+b,0)===base.ents.length)} if(q.sel)s.add(p.id); return p });
+ const aj=lerAj(d.ajustes)||ruim(), v=d.vista, vis=v&&['x','y','w','h'].every(k=>Number.isFinite(v[k]))&&v.w>1&&v.w<1e4&&v.h>1&&v.h<1e4?{x:v.x,y:v.y,w:v.w,h:v.h}:null;
+ const av=Array.isArray(d.avisos)?d.avisos.filter(a=>a&&Array.isArray(a.av)).slice(0,100).map(a=>({arq:String(a.arq).slice(0,200),av:a.av.slice(0,30).map(t=>String(t).slice(0,500))})):[]; return{P,s,aj,vis,av,contorno:d.contorno==='real'?'real':'ret'} }
+function nomeProj(){ const u=sujo(); $('nproj').textContent=PROJ.nome?PROJ.nome+(u?' (mudou)':''):''; document.title=(PROJ.nome?PROJ.nome.replace(/\.cortes$/,'')+(u?' *':'')+' · ':'')+'Gerenciador de cortes'; $('psalvar').disabled=$('pcomo').disabled=!pecas.length }
+const TIPO=[{description:'Projeto do Gerenciador de cortes',accept:{'application/x-cortes-laser':['.cortes']}}], livreProj=()=>fase!=='ocupada'&&!SIM;
+function erroProj(t){ alertaSim(t) }
+async function salvarProj(como){ if(!livreProj()||!pecas.length)return false; menuProj(false); const txt=projetoTexto(),m=marca(),sug=PROJ.nome||(pecas[0].arq||'projeto').replace(/\.[^.]*$/,'')+'.cortes';
+ try{ if(window.showSaveFilePicker){ let h=!como&&PROJ.arq; if(!h)h=await showSaveFilePicker({suggestedName:sug,types:TIPO}); const w=await h.createWritable(); await w.write(txt); await w.close(); PROJ={nome:h.name,arq:h} } else{baixa(txt,sug);PROJ={nome:sug,arq:null}} salvo=m; nomeProj(); $('nproj').textContent=PROJ.nome+', salvo'; return true }
+ catch(e){ if(e.name!=='AbortError'){console.error(e);erroProj('Não consegui salvar o projeto: '+e.message)} return false } }
+// pergunta antes de perder mudanças; devolve true se pode continuar
+function podeTrocar(){ if(!sujo())return Promise.resolve(true); const D=$('dsalva'); return new Promise(ok=>{ const fim=v=>{D.oncancel=null;D.close();ok(v)}; D.oncancel=e=>{e.preventDefault();fim(false)}; $('dscan').onclick=()=>fim(false); $('dsnao').onclick=()=>fim(true); $('dssim').onclick=async()=>{D.close();ok(await salvarProj())}; D.showModal() }) }
+function aplicaProj(d,nome,arq){ if(REG)regua(false); pecas=d.P;sel=d.s;hist=[];fut=[];avisosArq=d.av;AJ=d.aj;conferido='';mostraAj();$('cforma').value=d.contorno; if(d.vis){vista=d.vis;aplicaVista()}else verMesa(); PROJ={nome,arq}; mudou(); salvo=marca(); nomeProj() }
+async function abrirArqProj(f,h){ let d; try{d=lerProjeto(await f.text())}catch(e){console.warn(e);erroProj('Não consegui abrir "'+f.name+'": '+e.message);return} if(livreProj())aplicaProj(d,f.name,h||null) }
+async function abrirProj(){ if(!livreProj())return; menuProj(false); if(!await podeTrocar())return; if(!window.showOpenFilePicker){$('arqp').click();return} try{const[h]=await showOpenFilePicker({types:TIPO});await abrirArqProj(await h.getFile(),h)}catch(e){if(e.name!=='AbortError')erroProj('Não consegui abrir o projeto: '+e.message)} }
+async function novoProj(){ if(!livreProj())return; menuProj(false); if(!await podeTrocar())return; pecas=[];sel=new Set();hist=[];fut=[];avisosArq=[];PROJ={nome:'',arq:null};salvo='';conferido='';verMesa();mudou() }
+function menuProj(a){ $('lproj').hidden=!a; $('mproj').setAttribute('aria-expanded',a); if(a)$('pnovo').focus() }
 
 /* =====================  4. AÇÕES  ===================== */
 const foto=()=>({p:pecas.map(p=>({...p})),s:[...sel]});
@@ -396,7 +426,7 @@ function painel(){ const s=esc(),n=s.length,b=n&&uniao(s.map(p=>limites(p).d)); 
  if(problemas.borda.length)h+=`<div>${problemas.borda.length>1?'Há gravações que passam':'Uma gravação passa'} da borda da peça.${B(problemas.borda,'Selecionar')}</div>`;
  avisosArq.forEach((a,i)=>h+=`<div><b>${escH(a.arq)}</b><br>${a.av.map(escH).join('<br>')}<button data-ok="${i}">Entendi</button></div>`);
  $('avisos').innerHTML=h||(pecas.length?'<div class="ok">Tudo dentro da mesa, sem sobreposição.</div>':'<span class="nota">Nenhum.</span>') }
-function mudou(){verifica();desenhaPecas();painel();telaM()}
+function mudou(){verifica();desenhaPecas();painel();telaM();nomeProj()}
 
 /* ---------- alças de tamanho ---------- */
 const MIN=.5, MAXT=2000;
@@ -446,7 +476,7 @@ T.addEventListener('pointerup',e=>solta(false,e));T.addEventListener('pointercan
 T.addEventListener('wheel',e=>{e.preventDefault();const q=ponto(e);zoom(Math.exp(Math.max(-1,Math.min(1,e.deltaY/300))),q[0],-q[1])},{passive:false});
 
 /* ---------- teclado e botões ---------- */
-addEventListener('keydown',e=>{ const k=e.key.toLowerCase(),c=e.ctrlKey||e.metaKey; if(c&&k==='o'&&!SIM){e.preventDefault();$('arq').click();return} if(SIM){if(k==='escape')sair();else if(k===' '&&e.target.localName!=='button'){e.preventDefault();tocar()}return} if(fase!=='off'&&fase!=='pronta'||$('conf').open||/^(input|select)$/i.test(e.target.localName))return;
+addEventListener('keydown',e=>{ const k=e.key.toLowerCase(),c=e.ctrlKey||e.metaKey; if(c&&(k==='o'||k==='s')){e.preventDefault();if($('conf').open||$('dsalva').open)return;if(k==='o')abrirProj();else salvarProj(e.shiftKey);return} if(k==='escape'&&!$('lproj').hidden){menuProj(false);$('mproj').focus();return} if(SIM){if(k==='escape')sair();else if(k===' '&&e.target.localName!=='button'){e.preventDefault();tocar()}return} if(fase!=='off'&&fase!=='pronta'||$('conf').open||$('dsalva').open||/^(input|select)$/i.test(e.target.localName))return;
  if(REG&&k==='escape'){e.preventDefault();arr=null;regua(false);return} if(k==='escape'&&arr){solta(true);return} if(arr)return; if(k==='m'&&!c){regua(!REG);return}
  const s=e.shiftKey?10:e.altKey?.1:1,st={arrowleft:[-s,0],arrowright:[s,0],arrowup:[0,s],arrowdown:[0,-s]}[k];
  let f=null; if(st&&!c&&sel.size)f=()=>mover(...st);else if(c&&k==='z')f=e.shiftKey?refazer:desfazer;else if(c&&k==='y')f=refazer;else if(c&&k==='d')f=duplicar;else if(c&&k==='a')f=()=>{sel=new Set(pecas.map(p=>p.id));desenhaMarcas();painel()};else if(!c&&k==='r')f=()=>girar(90);else if(k==='delete'||k==='backspace')f=excluir;else if(k==='escape')f=()=>{sel.clear();desenhaMarcas();painel()};
@@ -462,13 +492,15 @@ $('orig').onclick=()=>acao(()=>esc().forEach(p=>escalar(p,1,1)));
 const campoTam=(i,o)=>campo(i,v=>{const p=esc()[0];if(!p||!p.livre||v<MIN||v>MAXT||p.base[o]<.01)return painel();acao(()=>{const k=v/p.base[o],f=o==='w'?k/p.sx:k/p.sy,pr=$('prop').checked;o==='w'?escalar(p,k,pr?p.sy*f:p.sy):escalar(p,pr?p.sx*f:p.sx,k)})}); campoTam('pw','w');campoTam('ph','h');
 // alinha a figura (ou as figuras, em conjunto) com a maior peça da seleção, de preferência uma com corte
 $('cen').onclick=()=>{const s=esc();if(s.length<2)return;const a=p=>{const b=limites(p).d;return(b[2]-b[0])*(b[3]-b[1])+(temCorte(p)?1e9:0)},R=s.reduce((m,p)=>a(p)>a(m)?p:m),b=limites(R).d,f=s.filter(p=>p!==R),g=uniao(f.map(p=>limites(p).d));acao(()=>f.forEach(p=>moveP(p,(b[0]+b[2]-g[0]-g[2])/2,(b[1]+b[3]-g[1]-g[3])/2)))};
+$('mproj').onclick=()=>menuProj($('lproj').hidden);$('pnovo').onclick=novoProj;$('pabrir').onclick=abrirProj;$('psalvar').onclick=()=>salvarProj(false);$('pcomo').onclick=()=>salvarProj(true);$('arqp').onchange=()=>{const f=$('arqp').files[0];$('arqp').value='';if(f)abrirArqProj(f)};
+addEventListener('pointerdown',e=>{if(!$('lproj').hidden&&!e.target.closest('.menu'))menuProj(false)});
 $('med').onclick=()=>{regua(!REG);T.focus({preventScroll:true})};
 $('zmais').onclick=()=>zoom(.8);$('zmenos').onclick=()=>zoom(1.25);$('zmesa').onclick=verMesa;
 $('avisos').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.ok)avisosArq.splice(+b.dataset.ok,1);else sel=new Set(b.dataset.sel.split(',').map(Number));desenhaMarcas();painel()};
 let dz=0;const tipoArq=e=>[...e.dataTransfer.types].includes('Files');
 addEventListener('dragenter',e=>{if(tipoArq(e)){dz++;$('area').classList.add('solta')}});addEventListener('dragleave',()=>{if(--dz<=0){dz=0;$('area').classList.remove('solta')}});addEventListener('dragover',e=>e.preventDefault());
 addEventListener('drop',e=>{e.preventDefault();dz=0;$('area').classList.remove('solta');const f=[...e.dataTransfer.files];if(f.length)importar(f)});
-addEventListener('beforeunload',e=>{if(pecas.length||fase==='ocupada')e.preventDefault()});
+addEventListener('beforeunload',e=>{if(sujo()||fase==='ocupada')e.preventDefault()});
 
 /* =====================  6. G-CODE  ===================== */
 const num=v=>String(+v.toFixed(3)+0), dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]), FECHA=.3; // o Falcon avança 0,3 mm além do fechamento
@@ -571,8 +603,8 @@ const camposAj=()=>[...$('aj').querySelectorAll('input'),$('intv'),$('sobra')];
 function mostraAj(){camposAj().forEach(c=>{const{o,k}=c.dataset;if(k==='on')c.checked=AJ[o].on;else c.value=+(o?AJ[o][k]:AJ[c.id]).toFixed(3);c.classList.remove('ruim')});ajOk=true;$('ajn').textContent=''}
 function leAj(){ ajOk=true; for(const c of camposAj()){ const{o,k}=c.dataset; if(k==='on'){AJ[o].on=c.checked;continue} const r=FX[k||c.id],v=parseFloat(c.value),ok=Number.isFinite(v)&&v>=r[0]&&v<=r[1]&&(!r[2]||Number.isInteger(v)); c.classList.toggle('ruim',!ok); if(!ok){ajOk=false;$('ajn').textContent=`Use ${k&&r[2]?'um número inteiro ':''}de ${nf(r[0],r[2]?0:2)} a ${nf(r[1],0)}.`}else if(o)AJ[o][k]=v;else AJ[c.id]=v }
  if(ajOk){$('ajn').textContent='';try{localStorage.setItem('ajustes-mdf3',JSON.stringify(AJ))}catch(e){}} mudou() }
-function carregaAj(){ try{const g=JSON.parse(localStorage.getItem('ajustes-mdf3'));if(g)for(const o of['grava','preenche','corte'])for(const k of['v','p','n']){const v=g[o][k],r=FX[k];if(Number.isInteger(v)&&v>=r[0]&&v<=r[1])AJ[o][k]=v}
-  if(g)for(const k of['intv','sobra'])if(Number.isFinite(g[k])&&g[k]>=FX[k][0]&&g[k]<=FX[k][1])AJ[k]=g[k]}catch(e){AJ=JSON.parse(JSON.stringify(PADRAO))} mostraAj() }
+function lerAj(g){ try{ const r=JSON.parse(JSON.stringify(PADRAO)); for(const o of['grava','preenche','corte']){ r[o].on=g[o].on!==false; for(const k of['v','p','n']){const v=g[o][k],f=FX[k];if(!Number.isInteger(v)||v<f[0]||v>f[1])return null;r[o][k]=v} } for(const k of['intv','sobra']){if(!Number.isFinite(g[k])||g[k]<FX[k][0]||g[k]>FX[k][1])return null;r[k]=g[k]} return r }catch(e){return null} }
+function carregaAj(){ try{const g=lerAj(JSON.parse(localStorage.getItem('ajustes-mdf3')));if(g){AJ=g;for(const o of['grava','preenche','corte'])AJ[o].on=true}}catch(e){} mostraAj() }
 camposAj().forEach(c=>c.onchange=leAj); $('padrao').onclick=()=>{AJ=JSON.parse(JSON.stringify(PADRAO));mostraAj();leAj()};
 
 /* =====================  8. CORTADORA  ===================== */
