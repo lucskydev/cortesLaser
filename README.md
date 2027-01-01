@@ -1,30 +1,61 @@
-# Gerador de caixas a laser
+# Cortes a laser
 
-Página única (HTML + JavaScript, sem servidor) que gera SVG de caixas para corte a laser em MDF de 3 mm, com visualização 3D.
+Dois programas que rodam no navegador, sem servidor, e funcionam sem internet depois da primeira visita:
 
-## Tipos de caixa
+- **Gerenciador de cortes** (`laser/`): importa qualquer SVG, organiza as peças na mesa, simula, faz o contorno de conferência, grava, preenche e corta na **Creality Falcon A1** pelo cabo USB.
+- **Gerador de caixas** (`caixas/`): gera SVG de caixas de MDF de 3 mm, com visualização 3D. O botão **Enviar para o laser** coloca as peças na mesa do gerenciador.
+
+Eles são independentes: dá para usar um sem o outro.
+
+## Instalar
+1. Em **Settings → Pages** do repositório, escolha **Deploy from a branch**, branch `main`, pasta `/ (root)`.
+2. Abra `https://SEU-USUARIO.github.io/NOME-DO-REPOSITORIO/` no Google Chrome.
+3. Entre em cada programa e clique no botão de instalar, na barra de endereço. Isso cria o ícone.
+
+Uma versão nova é baixada em segundo plano e só entra depois de fechar todas as janelas dos dois programas.
+
+**Linux:** seu usuário precisa ter acesso à porta USB: `sudo usermod -aG dialout $USER`, e reinicie o computador.
+**Windows:** deve funcionar no Chrome ou no Edge, mas ainda não foi testado. Feche o Falcon Design Space antes.
+
+## Gerenciador de cortes
+| No SVG | O que faz | MDF 3 mm (padrão) |
+| --- | --- | --- |
+| Contorno vermelho (`#ff0000`) | Corta | 400 mm/min, 95% |
+| Contorno azul (`#0000ff`) | Grava a linha | 4000 mm/min, 60% |
+| Interior preto (`#000000`) | Preenche | 4000 mm/min, 60%, 0,13 mm entre linhas |
+
+Outras cores não são executadas e geram aviso. Textos precisam virar caminho antes (no Inkscape, **Caminho → Objeto para caminho**).
+
+Os valores valem para uma Falcon A1 de 10 W. Teste em retalho antes de usar em outra máquina ou material. Há dois arquivos de teste em `exemplos/`.
+
+### Segurança
+- **Nunca deixe a máquina sozinha** e mantenha o botão de emergência ao alcance.
+- O botão PARAR depende do USB. Se o cabo soltar ou a página fechar, a placa pode continuar com até 127 movimentos que já recebeu: use o botão de emergência da cortadora.
+- O programa confere cada comando antes de enviar, recusa posições fora da mesa de 381 × 305 mm, não começa com a tampa aberta e pausa se ela abrir durante o trabalho.
+
+O programa é oferecido sem garantia (veja a licença).
+
+## Gerador de caixas
 - **Caixas basculantes**: dobradiça lateral (estilo MakerCase) e dobradiça traseira (estilo IntegratedHingeBox do boxes.py).
 - **Caixa fechada**: formato cubo e formato cunha (rampa).
 - **Caixa angular**: cantos facetados com número de paredes configurável (estilo AngledBox do boxes.py), sem tampa, com tampa angular ou com aro e furo.
 - Divisórias internas, largura dos dentes, medidas internas ou externas, chapa de 380 × 300 mm (pode ser ultrapassada) e três modos de corte (peças separadas, agrupado, linha comum).
 
-## Kerf (largura do corte do laser)
-O corte do laser consome um pouco de material e deixa os encaixes folgados. Para compensar:
+### Kerf (largura do corte do laser)
+O campo vem preenchido com **0,05 mm**, o valor medido na Falcon A1 em MDF de 3 mm, e pode ser alterado. Com 0, nada é compensado. Para medir o seu:
 1. Clique em **Baixar teste de kerf** e corte o arquivo no mesmo MDF (vermelho = corte, azul = marcação).
 2. Encaixe cada pecinha no furo de mesmo número. O número que entrar firme, sem folga e sem forçar, é o seu kerf.
-3. Digite esse valor no campo **Kerf**. Com 0, nada é compensado.
 
-A compensação vale só no modo **Peças separadas** e na caixa angular: nos modos com linha comum, um único corte serve a duas peças e não há como compensar as duas.
+A compensação vale só no modo **Peças separadas** e na caixa angular: nos modos com linha comum, um único corte serve a duas peças. O gerenciador não compensa de novo.
 
-## Como usar
-Abra o `index.html` no navegador, ou publique no GitHub Pages:
-1. Crie um repositório e envie estes arquivos.
-2. Em **Settings → Pages**, escolha **Deploy from a branch**, branch `main`, pasta `/ (root)`.
-3. A página ficará em `https://SEU-USUARIO.github.io/NOME-DO-REPOSITORIO/`.
-
-A visualização 3D carrega o Three.js (r128) do cdnjs, então precisa de internet.
+## Para quem for alterar
+- Rode `./versao.sh` antes de cada commit que mude os programas. Sem isso, quem já instalou não recebe a mudança.
+- `testes/falcon-simulada.js` simula a cortadora no navegador; `testes/quadrados-referencia.gcode` é o G-code do Falcon Design Space usado como referência.
+- Para testar no computador: `python3 -m http.server`, e abra `http://localhost:8000/`.
 
 ## Créditos e licença
 A dobradiça traseira é um port para JavaScript da lógica do `IntegratedHingeBox` e das arestas `ChestHinge`, e a caixa angular é um port da `AngledBox`, ambas do projeto
 [boxes.py](https://github.com/florianfesti/boxes) (Florian Festi), licenciado sob **GPLv3**.
 Por isso este projeto também é distribuído sob a **GNU GPL v3** (arquivo `LICENSE`).
+
+O 3D usa o [Three.js](https://threejs.org) r128 (licença MIT, em `vendor/three-LICENSE.txt`). Creality e Falcon são marcas de seus donos; este projeto não tem ligação com a Creality.
