@@ -30,6 +30,7 @@ Uma versão nova é baixada em segundo plano e só entra depois de fechar todas 
 - **Chapa:** tamanho livre, 380 × 300 mm no início, apoiada no canto inferior esquerdo. Nada fora da área da máquina (381 × 305 mm) é executado.
 - **Material:** lista com espessura, kerf, velocidade, potência e passadas. Mudanças valem só no trabalho até clicar em **Guardar no material**.
 - **Kerf:** ligue **Compensar o kerf** por peça. Deixe desligado se o SVG já vier compensado, como o do gerador de caixas. Linhas que se tocam ou abertas não são compensadas, e há aviso.
+- **Testes** (fim do painel): corte, kerf, gravação e preenchimento, para descobrir os valores de um material em um retalho. Ajuste a faixa, arraste o teste para o lugar, contorne e execute; depois clique na melhor opção e guarde no material. O trabalho aberto volta ao sair. Faça o corte antes do kerf.
 - **Arquivos:** o `.cortes` deste programa é diferente do usado pelo gerenciador antigo; um não abre o do outro.
 - Não use os dois ao mesmo tempo: só um consegue abrir a porta da cortadora.
 

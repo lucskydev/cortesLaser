@@ -74,6 +74,7 @@ h1{line-height:1.2}h1 small{display:block;font-size:12px;font-weight:400;color:v
 #opb{display:grid;grid-template-columns:auto auto auto;gap:6px}#opb button{padding:7px 4px;font-size:14px;white-space:nowrap}#opb .cor{margin-right:5px}#opb [aria-pressed=true]{outline:2px solid var(--ac);border-color:var(--ac)}
 .lm{display:grid;grid-template-columns:1fr auto auto;gap:8px}.lm select{min-width:0;width:100%}.lm button{padding:6px 9px}.nota:empty{display:none}
 #area.linhas .pc{cursor:pointer}
+.tf{margin-top:10px}.tf label{white-space:nowrap;min-width:0}.tf input{display:block;min-width:0}#tesc{margin:10px 0 0;font-weight:600}#tesc:empty{display:none}
 .pc{cursor:move}
 .cv path{fill:none;stroke-linejoin:round;vector-effect:non-scaling-stroke}
 .cv .corte{stroke:#e00000;stroke-width:1.4}.cv .grava{stroke:#0033e6;stroke-width:1.4}.cv .preenche{fill:#1b1b1b}
@@ -107,6 +108,9 @@ h1{line-height:1.2}h1 small{display:block;font-size:12px;font-weight:400;color:v
   <section id="pav"><h2>Avisos</h2><div id="avisos" role="status"></div></section>
   <section id="psim" hidden><h2 id="simtit">Simulação</h2><table id="res"></table><p class="nota" id="resn"></p><div class="g2" id="psalva" style="grid-template-columns:1fr"><button id="salvar">Salvar G-code</button></div>
    <p class="nota" id="agora" role="status"></p></section>
+  <section id="ptest" hidden><h2 id="tnome"></h2><p class="nota" id="tinfo" style="margin-top:0"></p>
+   <div id="tgrade"><div class="g3 tf"><label>Menor mm/min<input id="tv0" type="number"></label><label>Maior mm/min<input id="tv1" type="number"></label><label>Colunas<input id="tnv" type="number"></label><label>Menor pot. %<input id="tp0" type="number"></label><label>Maior pot. %<input id="tp1" type="number"></label><label>Linhas<input id="tnp" type="number"></label><label>Vezes<input id="tn" type="number"></label></div></div>
+   <p class="nota er" id="terr" role="alert"></p><p id="tesc" role="status"></p><div class="g2" style="grid-template-columns:1fr"><button id="tusa" class="p">Guardar no material</button><button id="tsai">Sair do teste</button></div></section>
   <section id="ppeca"><h2 id="tsel">Nenhuma peça selecionada</h2>
    <div class="g3"><label>X (mm)<input id="px" type="number" step="0.1"></label><label>Y (mm)<input id="py" type="number" step="0.1"></label><label>Ângulo (°)<input id="pa" type="number" step="1"></label></div>
    <p class="nota" id="tam"></p>
@@ -122,6 +126,7 @@ h1{line-height:1.2}h1 small{display:block;font-size:12px;font-weight:400;color:v
    <table id="aj"><thead><tr><th style="width:40%">Fazer</th><th style="width:25%">mm/min</th><th>Pot. %</th><th>Vezes</th></tr></thead><tbody></tbody></table>
    <div class="g2"><label>Entre linhas (mm)<input id="intv" type="number" step="0.01"></label><label>Sobra lateral (mm)<input id="sobra" type="number" step="0.1"></label></div>
    <p class="nota" id="ajn"></p><div class="g2" style="grid-template-columns:1fr"><button id="mg" class="p">Guardar no material</button></div><div class="g2" style="grid-template-columns:1fr"><button id="mv">Desfazer mudanças do material</button></div></section>
+  <section id="pts"><details id="dts"><summary>Testes</summary><p class="nota">Descubra os valores de um material novo em um retalho. O trabalho aberto fica guardado e volta quando você sair. Faça o de corte antes do de kerf.</p><div class="g2" id="tbs"><button data-t="corte">Corte</button><button data-t="kerf">Kerf</button><button data-t="grava">Gravação</button><button data-t="preenche">Preenchimento</button></div></details></section>
   <section id="plog"><details><summary>Registro da cortadora</summary><div id="log"></div><button id="slog">Salvar registro</button></details></section>
   <section id="pat"><h2>Atalhos</h2><div class="at">
    <kbd>setas</kbd><span>mover 1 mm (Shift 10, Alt 0,1)</span><kbd>R</kbd><span>girar 90°</span><kbd>Ctrl D</kbd><span>duplicar</span><kbd>Del</kbd><span>excluir</span><kbd>Ctrl A</kbd><span>selecionar tudo</span><kbd>Shift clique</kbd><span>somar à seleção</span><kbd>L</kbd><span>alternar entre peças e linhas</span><kbd>M</kbd><span>medir (Shift: reto, Esc: sair)</span><kbd>roda</kbd><span>zoom</span><kbd>botão direito</kbd><span>arrastar a vista</span></div></section>
