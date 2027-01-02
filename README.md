@@ -2,6 +2,7 @@
 
 Programas que rodam no navegador, sem servidor, e funcionam sem internet depois da primeira visita:
 
+- **Gerar** (`gerar/`, novo, em teste): monta caixas de MDF de 3 mm pelas medidas e entrega as peças separadas. Vai substituir o gerador de caixas.
 - **Cortar** (`cortar/`, novo, em teste): importa SVG, define a operação de cada linha, organiza a chapa e executa na **Creality Falcon A1**. Vai substituir o gerenciador.
 - **Gerenciador de cortes** (`laser/`): importa qualquer SVG, organiza as peças na mesa, simula, faz o contorno de conferência, grava, preenche e corta na **Creality Falcon A1** pelo cabo USB.
 - **Gerador de caixas** (`caixas/`): gera SVG de caixas de MDF de 3 mm, com visualização 3D. O botão **Enviar para o laser** coloca as peças na mesa do gerenciador.
@@ -17,6 +18,11 @@ Uma versão nova é baixada em segundo plano e só entra depois de fechar todas 
 
 **Linux:** seu usuário precisa ter acesso à porta USB: `sudo usermod -aG dialout $USER`, e reinicie o computador.
 **Windows:** deve funcionar no Chrome ou no Edge, mas ainda não foi testado. Feche o Falcon Design Space antes.
+
+## Gerar (novo, em teste)
+- Mesmas caixas do gerador atual, com peças separadas e na medida exata. Chapa, aproveitamento e kerf ficam no Cortar.
+- **Enviar para o Cortar** leva as peças para a chapa, com o kerf ligado. Nunca liga o laser.
+- **Salvar caixa** guarda as medidas em um arquivo `.caixa`, para gerar de novo. **Baixar SVG** sai sem kerf: ao importar no Cortar, ligue **Compensar o kerf**.
 
 ## Cortar (novo, em teste)
 | No SVG | O que faz |
@@ -82,8 +88,8 @@ A compensação vale só no modo **Peças separadas** e na caixa angular: nos mo
 ## Para quem for alterar
 - Rode `./versao.sh` antes de cada commit que mude os programas. Sem isso, quem já instalou não recebe a mudança.
 - `testes/falcon-simulada.js` simula a cortadora no navegador; `testes/quadrados-referencia.gcode` é o G-code do Falcon Design Space usado como referência.
-- `comum/` tem a base dos novos programas (Gerar, Desenhar e Cortar), usada por `cortar/`. O gerenciador e o gerador atuais não a usam.
-- Os testes dessa base ficam em `http://localhost:8000/testes/base-comum.html`; os da tela, em `testes/cortar-tela.js`.
+- `comum/` tem a base dos novos programas (Gerar, Desenhar e Cortar), usada por `gerar/` e `cortar/`. O gerenciador e o gerador atuais não a usam.
+- Os testes dessa base ficam em `http://localhost:8000/testes/base-comum.html`; os das telas, em `testes/gerar-tela.js` e `testes/cortar-tela.js`.
 - Para testar no computador: `python3 -m http.server`, e abra `http://localhost:8000/`.
 
 ## Créditos e licença

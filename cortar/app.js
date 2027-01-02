@@ -5,6 +5,7 @@ import {OPS as ORDEM,novoId,criarPecas,colocar,trocar,tr,mundoEnts,limites,temCo
 import {MESA,MDF3,num,gerar,ler} from '../comum/gcode.js';
 import {preparar,paraDesenho} from '../comum/preparo.js';
 import {abrir,salvar,lerMaterial,CHAPA,LIM} from '../comum/arquivos.js';
+import {atender} from '../comum/passagem.js';
 import {TESTES,faixaInicial,confereFaixa,grade,paresKerf} from '../comum/testes.js';
 const $=i=>document.getElementById(i), NS='http://www.w3.org/2000/svg', MX=MESA.w, MY=MESA.h, OPS=['preenche','grava','corte']; // ordem do desenho na tela
 const CORES={grava:'#0033e6',preenche:'#1b1b1b',corte:'#e00000'}, NOMES={grava:'Gravação',preenche:'Preenchimento',corte:'Corte'}, copia=o=>JSON.parse(JSON.stringify(o));
@@ -38,6 +39,10 @@ async function importar(arqs){ if(fase==='ocupada')return; if(TESTE){alertaSim('
   avisosArq=avisosArq.filter(x=>x.arq!==a.name); if(av.length)avisosArq.push({arq:a.name,av}) }
  if(novo){hist.push(ant);fut=[];sel=nsel;lsel=new Set()} mudou() }
 
+// peças vindas de outra etapa: entram na chapa, e mais nada
+const semReceber=()=>fase==='ocupada'||fase==='abrindo'?'A cortadora está trabalhando. Espere terminar e envie de novo.':TESTE?'O Cortar está com um teste de material aberto. Saia do teste e envie de novo.':$('conf').open||$('dsalva').open?'O Cortar está esperando uma resposta sua. Responda lá e envie de novo.':'';
+function receber(i){ const P=abrir(i.texto,'desenho').pecas; if(!P.length)throw Error('O desenho está vazio.'); if(SIM)sair(); if(REG)regua(false); const nv=P.map(p=>Object.assign(colocar(p,{kerf:!!i.kerf}),{origem:i.nome})); let m=''; trocaModo(false); acao(()=>{m=posicionar(nv);pecas.push(...nv);sel=new Set(nv.map(p=>p.id))}); avisosArq=avisosArq.filter(x=>x.arq!==i.nome); if(m){avisosArq.push({arq:i.nome,av:[m]});painel()} }
+
 /* ---------- operações ---------- */
 // [peça colocada, linha com a operação atual] do que está selecionado
 function alvosOp(){ const r=[]; for(const p of pecas){ if(!modoL&&!sel.has(p.id))continue; for(const e of p.peca.ents)if(!modoL||lsel.has(p.id+'/'+e.id))r.push([p,{e,op:(p.itens[e.id]||{}).op||e.op}]) } return r }
@@ -53,8 +58,9 @@ const marca=()=>JSON.stringify([pecas.map(p=>[p.id,p.peca.id,p.cx,p.cy,p.rot,p.k
 const projetoTexto=()=>salvar('corte',{pecas:[...new Map(pecas.map(p=>[p.peca.id,p.peca])).values()],folha:FOLHA,material:AJ,chapa:pecas});
 function nomeProj(){ const u=sujo(); $('nproj').textContent=PROJ.nome?PROJ.nome+(u?' (mudou)':''):''; document.title=(PROJ.nome?PROJ.nome.replace(/\.cortes$/,'')+(u?' *':'')+' · ':'')+'Cortar'; $('psalvar').disabled=$('pcomo').disabled=$('pexp').disabled=!pecas.length }
 const TIPO=[{description:'Trabalho de corte',accept:{'application/x-cortes-laser':['.cortes']}}], livreProj=()=>fase!=='ocupada'&&!SIM&&!TESTE;
+const nomeBase=()=>(pecas[0].origem||pecas[0].peca.nome||'trabalho').replace(/\.(svg|desenho)$/i,'');
 function erroProj(t){ alertaSim(t) }
-async function salvarProj(como){ if(!livreProj()||!pecas.length)return false; menuProj(false); const m=marca(),sug=PROJ.nome||(pecas[0].peca.nome||'trabalho').replace(/\.[^.]*$/,'')+'.cortes';
+async function salvarProj(como){ if(!livreProj()||!pecas.length)return false; menuProj(false); const m=marca(),sug=PROJ.nome||nomeBase()+'.cortes';
  try{ const txt=projetoTexto(); if(window.showSaveFilePicker){ let h=!como&&PROJ.arq; if(!h)h=await showSaveFilePicker({suggestedName:sug,types:TIPO}); const w=await h.createWritable(); await w.write(txt); await w.close(); PROJ={nome:h.name,arq:h} } else{baixa(txt,sug);PROJ={nome:sug,arq:null}} salvo=m; nomeProj(); $('nproj').textContent=PROJ.nome+', salvo'; return true }
  catch(e){ if(e.name!=='AbortError'){console.error(e);erroProj('Não consegui salvar: '+e.message)} return false } }
 // pergunta antes de perder mudanças; devolve true se pode continuar
@@ -63,7 +69,7 @@ function aplicaProj(d,nome,arq){ if(REG)regua(false); pecas=d.chapa;sel=new Set(
 async function abrirArqProj(f,h){ let d; try{d=abrir(await f.text(),'corte')}catch(e){console.warn(e);erroProj('Não consegui abrir "'+f.name+'": '+e.message);return} if(livreProj())aplicaProj(d,f.name,h||null) }
 async function abrirProj(){ if(!livreProj())return; menuProj(false); if(!await podeTrocar())return; if(!window.showOpenFilePicker){$('arqp').click();return} try{const[h]=await showOpenFilePicker({types:TIPO});await abrirArqProj(await h.getFile(),h)}catch(e){if(e.name!=='AbortError')erroProj('Não consegui abrir: '+e.message)} }
 async function novoProj(){ if(!livreProj())return; menuProj(false); if(!await podeTrocar())return; pecas=[];sel=new Set();lsel=new Set();hist=[];fut=[];avisosArq=[];FOLHA={...CHAPA};PROJ={nome:'',arq:null};salvo='';conferido='';mostraFolha();verMesa();mudou() }
-function exportar(){ if(!livreProj()||!pecas.length)return; menuProj(false); try{baixa(escreverSVG(paraDesenho(preparar(pecas,AJ.kerf).pecas)),(PROJ.nome||pecas[0].peca.nome||'trabalho').replace(/\.[^.]*$/,'')+'-para-corte.svg','image/svg+xml')}catch(e){erroProj('Não consegui exportar: '+e.message)} }
+function exportar(){ if(!livreProj()||!pecas.length)return; menuProj(false); try{baixa(escreverSVG(paraDesenho(preparar(pecas,AJ.kerf).pecas)),(PROJ.nome?PROJ.nome.replace(/\.[^.]*$/,''):nomeBase())+'-para-corte.svg','image/svg+xml')}catch(e){erroProj('Não consegui exportar: '+e.message)} }
 function menuProj(a){ $('lproj').hidden=!a; $('mproj').setAttribute('aria-expanded',a); if(a)$('pnovo').focus() }
 
 /* =====================  2. AÇÕES  ===================== */
@@ -399,5 +405,6 @@ if(!navigator.serial)diz('Este navegador não dá acesso à porta USB. Use o Goo
 
 
 mostraFolha();carregaMats();verMesa();mudou();
+atender('cortar',receber,semReceber);
 // funciona sem internet; uma versão nova só entra quando todas as janelas forem fechadas, nunca durante um trabalho
 if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register('../sw.js').then(r=>{const a=()=>{if(r.waiting&&navigator.serviceWorker.controller)$('nova').hidden=false};a();r.addEventListener('updatefound',()=>{const w=r.installing;w&&w.addEventListener('statechange',a)})}).catch(()=>{});
