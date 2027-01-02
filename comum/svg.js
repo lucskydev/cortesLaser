@@ -16,11 +16,11 @@ function cor(s,op){ if(!s||s==='none'||+op===0)return null; if(/^url/.test(s))re
  const m=/rgba?\(([^)]+)\)/.exec(s); if(!m)return{nome:s}; const p=m[1].split(/[\s,/]+/).map(Number); if(p.length>3&&p[3]===0)return null;
  const[r,g,b]=p; return{nome:'#'+[r,g,b].map(v=>Math.round(v).toString(16).padStart(2,'0')).join(''),k:r>=215&&g<=40&&b<=40?'vermelho':b>=215&&r<=40&&g<=40?'azul':r<=40&&g<=40&&b<=40?'preto':''} }
 
-// devolve {ents,av,textos}: linhas em mm, avisos para a pessoa e quantos textos não convertidos foram deixados de fora
+// devolve {ents,av,textos,lt}: linhas em mm, avisos para a pessoa, quantos textos não convertidos ficaram de fora e a descrição deles, para a etapa Desenhar
 export function lerSVG(txt){
  const doc=new DOMParser().parseFromString(txt,'image/svg+xml'), raiz=doc.documentElement;
  if(doc.querySelector('parsererror')||raiz.localName!=='svg')throw Error('não é um SVG válido.');
- const av=[], fora=new Map(); let ocultos=0,texto=0,trac=0,dupl=0,recorte=0,pretoDuplo=0,nel=0; const lote=novoId();
+ const av=[], fora=new Map(); let ocultos=0,texto=0,trac=0,dupl=0,recorte=0,pretoDuplo=0,nel=0; const lote=novoId(),textos=[];
  // limpeza: nada do arquivo pode executar código nem buscar algo na internet
  doc.querySelectorAll('script,foreignObject,animate,animateTransform,animateMotion,set,metadata').forEach(e=>{if(e.localName==='foreignObject'&&e.textContent.trim())texto++;e.remove()});
  const im=[...doc.querySelectorAll('image')].filter(e=>!e.closest('defs')); doc.querySelectorAll('image').forEach(e=>e.remove()); if(im.length)av.push(im.length+(im.length>1?' imagens ignoradas':' imagem ignorada')+': só linhas e preenchimentos são executados.');
@@ -44,7 +44,8 @@ export function lerSVG(txt){
    if(e.closest('defs,symbol,clipPath,mask,pattern,marker'))continue;
    const c=getComputedStyle(e); let vis=c.visibility==='visible'; for(let p=e;p&&p!==R.parentNode&&vis;p=p.parentElement){const q=p===e?c:getComputedStyle(p);if(q.display==='none'||+q.opacity===0)vis=false}
    if(!vis){ocultos++;continue}
-   if(e.localName==='text'){if(e.textContent.trim())texto++;continue}
+   if(e.localName==='text'){ if(!e.textContent.trim())continue; texto++; try{ const S=e.getScreenCTM(),m=inv.multiply(S),partes=[...e.querySelectorAll('tspan')].filter(t=>(t.hasAttribute('x')||t.hasAttribute('y')||t.hasAttribute('dy'))&&!t.querySelector('tspan')&&t.textContent.trim()); for(const t of partes.length?partes:[e]){ const c=getComputedStyle(t),q=t.getStartPositionOfChar(0),f=c.fontFamily.toLowerCase(),esc=Math.hypot(m.b*ey,m.d*ey)&&Math.hypot(m.c*ex,m.d*ey);
+    textos.push({conteudo:t.textContent.replace(/\s+/g,' ').trim(),x:(m.a*q.x+m.c*q.y+m.e)*ex,y:-(m.b*q.x+m.d*q.y+m.f)*ey,tam:parseFloat(c.fontSize)*esc*.71,giro:-Math.atan2(m.b*ey,m.a*ex)*180/Math.PI,fonte:/stencil/.test(f)?'estencil':/script|cursive|hand|pacifico|brush/.test(f)?'manuscrita':/sans|arial|helvetica|roboto|ubuntu|verdana/.test(f)?'sem-serifa':/serif|times|georgia|roman|garamond/.test(f)?'com-serifa':'sem-serifa'}) } }catch(x){console.warn(x)} continue }
    const st=parseFloat(c.strokeWidth)===0?null:cor(c.stroke,c.strokeOpacity), fl=e.localName==='line'?null:cor(c.fill,c.fillOpacity); if(!st&&!fl)continue;
    const S=e.getScreenCTM(); if(!S)continue; const m=inv.multiply(S), M={a:m.a*ex,c:m.c*ex,e:m.e*ex,b:-m.b*ey,d:-m.d*ey,f:-m.f*ey};
    const subs=lerPath(formaPath(e)).map(s=>linha(s,M)).filter(Boolean); if(!subs.length)continue; const el=lote+'-'+nel++;
@@ -65,7 +66,7 @@ export function lerSVG(txt){
  if(recorte)av.push('Há recorte ou máscara no desenho. O programa usa a forma inteira, sem o recorte.');
  if(dupl)av.push(dupl+(dupl>1?' linhas repetidas removidas':' linha repetida removida')+', para não passar duas vezes no mesmo lugar.');
  if(ocultos)av.push(ocultos+(ocultos>1?' objetos ocultos ignorados.':' objeto oculto ignorado.'));
- return{ents:ents.filter(e=>fica.has(e)),av,textos:texto} }
+ return{ents:ents.filter(e=>fica.has(e)),av,textos:texto,lt:textos} }
 
 /* ---------- escrita ---------- */
 /* Cada peça vira um objeto só, com os furos no mesmo caminho: no Inkscape ela se move inteira, sem grupos.

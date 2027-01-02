@@ -1,6 +1,7 @@
 // Etapa Gerar: calcula a caixa, mostra em 2D e 3D e entrega as peças separadas, na medida exata.
 import {T,build,buildClosed,ihBuild,ihPlace,ihDiv,buildRamp,ihRampPlace,abBuild,abPlace,pecasDaCaixa} from './caixas.js';
 import {escreverSVG} from '../comum/svg.js';
+import {novoId} from '../comum/pecas.js';
 import {abrir,salvar} from '../comum/arquivos.js';
 import {enviar} from '../comum/passagem.js';
 const $=id=>document.getElementById(id);
@@ -99,7 +100,7 @@ function setView(v){view=v;$('pv').style.display=v=='2d'?'':'none';$('zb').style
 const VR={ang:[['ang','Caixa angular']],bs:[['lat','Dobradiça lateral'],['tr','Dobradiça traseira']],cf:[['cub','Formato cubo'],['cun','Formato cunha']]};
 function syncVr(){const t=$('tp').value,vr=$('vr');if(vr._t!==t){vr.innerHTML=VR[t].map(x=>`<option value="${x[0]}">${x[1]}</option>`).join('');vr._t=t}}
 function curType(){const t=$('tp').value,v=$('vr').value;return t=='ang'?'ab':t=='bs'?(v=='tr'?'ih':'hg'):(v=='cun'?'rp':'cl')}
-const ready=ok=>{for(const i of['dl','cp','env','sv'])$(i).disabled=!ok;$('pv').classList.toggle('old',!ok);if(!ok){$('cp').textContent='Copiar SVG';pecas=[]}};
+const ready=ok=>{for(const i of['dl','cp','env','edi','sv'])$(i).disabled=!ok;$('pv').classList.toggle('old',!ok);if(!ok){$('cp').textContent='Copiar SVG';pecas=[]}};
 function run(){
  ready(false);
  syncVr();const un=$('un').value,tp=curType(),ex=un=='ext',cl=tp=='cl',ih=tp=='ih',rp=tp=='rp',ab=tp=='ab';
@@ -170,10 +171,12 @@ function aplica(c){ const er=()=>{throw Error('o arquivo está danificado.')}; f
  $('tp').value=c.tp; syncVr(); for(const i of CAMPOS)$(i).value=c[i]; const tp=curType(),ln=c.lid!='no'||(tp!='cl'&&tp!='rp'&&tp!='ab'); pu=c.un; pt=tp; pl=tp=='ab'?(ln?c.abt:'none'):ln; calcula() }
 addEventListener('dragover',e=>e.preventDefault()); addEventListener('drop',e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f)abreCaixa(f)});
 
-/* ---------- enviar para o corte ---------- */
-$('env').onclick=async()=>{ const item={nome:nome(),texto:salvar('desenho',{pecas}),kerf:true}; $('env').disabled=true; diz('Enviando…'); let r; try{r=await enviar('cortar',item)}catch(e){console.error(e);r={ok:false,motivo:'Não consegui enviar. Use Baixar SVG e importe no Cortar, com o kerf ligado.'}} $('env').disabled=!pecas.length;
- if(!r.ok)return diz(r.motivo,1); if(r.aberta)return diz('Enviado. As peças estão no Cortar, que já está aberto em outra janela, com o kerf ligado.');
- diz(window.open('../cortar/','_blank')?'Enviado. As peças aparecem no Cortar, com o kerf ligado.':'O navegador bloqueou a janela. Abra o Cortar: as peças já estarão lá.') };
+/* ---------- enviar para as outras etapas ---------- */
+// identificadores novos a cada envio: mandar duas vezes são duas caixas, e não a correção da primeira
+async function manda(destino,Nome,b){ const item={nome:nome(),texto:salvar('desenho',{pecas:pecas.map(p=>({...p,id:novoId()}))}),kerf:true}; b.disabled=true; diz('Enviando…'); let r; try{r=await enviar(destino,item)}catch(e){console.error(e);r={ok:false,motivo:'Não consegui enviar. Use Baixar SVG e importe no Cortar, com o kerf ligado.'}} b.disabled=!pecas.length;
+ if(!r.ok)return diz(r.motivo,1); if(r.aberta)return diz(`Enviado. As peças estão no ${Nome}, que já está aberto em outra janela, com o kerf ligado.`);
+ diz(window.open(`../${destino}/`,'_blank')?`Enviado. As peças aparecem no ${Nome}, com o kerf ligado.`:`O navegador bloqueou a janela. Abra o ${Nome}: as peças já estarão lá.`) }
+$('env').onclick=()=>manda('cortar','Cortar',$('env'));$('edi').onclick=()=>manda('desenhar','Desenhar',$('edi'));
 
 /* ---------- tela ---------- */
 const zoom=()=>{const z=$('zs').value;$('zv').textContent=z+'%';const sv=$('pv').firstElementChild;if(sv)sv.style.width=z+'%'};

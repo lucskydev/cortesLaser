@@ -2,6 +2,7 @@
 // Ler confere tudo antes de devolver: um arquivo danificado nunca chega pela metade à tela nem à máquina.
 import {linha} from './geometria.js';
 import {OPS,colocar} from './pecas.js';
+import {FONTES} from './formas.js';
 export const TIPOS={caixa:{ext:'.caixa',nome:'Caixa',etapa:'Gerar'},desenho:{ext:'.desenho',nome:'Desenho',etapa:'Desenhar'},corte:{ext:'.cortes',nome:'Trabalho de corte',etapa:'Cortar'}};
 const MARCA='cortes-laser', VERSAO=1;
 export const CHAPA={w:380,h:300}; // tamanho inicial; a área da máquina é conferida à parte, no G-code
@@ -16,8 +17,10 @@ const ID=v=>/^[\w-]{1,40}$/.test(T(v))?v:ruim(), B=v=>typeof v==='boolean'?v:rui
 const nums=(v,n)=>n.includes(A(v).length)?v.map(x=>N(x)):ruim();
 
 /* ---------- partes ---------- */
-const gravaPecas=P=>P.map(p=>({id:p.id,nome:p.nome,x:p.x,y:p.y,giro:p.giro,linhas:p.ents.map(e=>({id:e.id,op:e.op,el:e.el,regra:e.regra,...(e.cor?{cor:e.cor}:{}),subs:e.subs.map(s=>[s.z?1:0,s.ini,...s.seg])}))}));
-const lePecas=l=>unico(A(l,5000).map(p=>({id:ID(O(p).id),nome:T(p.nome),x:N(p.x),y:N(p.y),giro:N(p.giro,-360,360),ents:unico(A(p.linhas).map(e=>({id:ID(O(e).id),op:OPS.includes(e.op)?e.op:ruim(),el:T(e.el,60),regra:['evenodd','nonzero'].includes(e.regra)?e.regra:ruim(),...(e.cor!==undefined?{cor:T(e.cor,60)}:{}),
+const gravaPecas=P=>P.map(p=>({id:p.id,nome:p.nome,x:p.x,y:p.y,giro:p.giro,...(p.kerf!==undefined?{kerf:p.kerf}:{}),...(p.grupo?{grupo:p.grupo}:{}),...(p.obj?{obj:p.obj}:{}),linhas:p.ents.map(e=>({id:e.id,op:e.op,el:e.el,regra:e.regra,...(e.cor?{cor:e.cor}:{}),subs:e.subs.map(s=>[s.z?1:0,s.ini,...s.seg])}))}));
+// descrição dos objetos que a etapa Desenhar sabe refazer: texto, retângulo, elipse e polígono
+const MM=[.01,1e4], leObj=o=>{ O(o); if(o.t==='texto')return{t:'texto',conteudo:T(o.conteudo,2000),fonte:Object.hasOwn(FONTES,o.fonte)?o.fonte:ruim(),tam:N(o.tam,...MM),alinha:['e','c','d'].includes(o.alinha)?o.alinha:ruim()}; const r={t:['ret','eli','pol'].includes(o.t)?o.t:ruim(),w:N(o.w,...MM),h:N(o.h,...MM)}; if(o.t==='ret')r.r=N(o.r,0,1e4); if(o.t==='pol')r.lados=I(o.lados,[3,60]); return r };
+const lePecas=l=>unico(A(l,5000).map(p=>({id:ID(O(p).id),nome:T(p.nome),x:N(p.x),y:N(p.y),giro:N(p.giro,-360,360),...(p.kerf!==undefined?{kerf:B(p.kerf)}:{}),...(p.grupo!==undefined?{grupo:ID(p.grupo)}:{}),...(p.obj!==undefined?{obj:leObj(p.obj)}:{}),ents:unico(A(p.linhas).map(e=>({id:ID(O(e).id),op:OPS.includes(e.op)?e.op:ruim(),el:T(e.el,60),regra:['evenodd','nonzero'].includes(e.regra)?e.regra:ruim(),...(e.cor!==undefined?{cor:T(e.cor,60)}:{}),
   subs:A(e.subs).map(s=>{ok(A(s).length>2&&(s[0]===0||s[0]===1));return linha({z:!!s[0],ini:nums(s[1],[2]),seg:s.slice(2).map(g=>nums(g,[2,6]))})||ruim()})}))).map(e=>e.subs.length?e:ruim())}))).map(p=>p.ents.length?p:ruim());
 const leAj=(o,on)=>({...(on?{on:B(O(o).on)}:{}),v:I(O(o).v,LIM.v),p:I(o.p,LIM.p),n:I(o.n,LIM.n)});
 const copia=(o,k)=>Object.fromEntries(k.filter(x=>o[x]!==undefined).map(x=>[x,o[x]]));

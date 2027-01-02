@@ -9,5 +9,5 @@ export async function enviar(destino,item){ const c=canal(), id=crypto.randomUUI
 /* receber: função que recebe o item e pode recusar lançando um erro. ocupado: devolve o motivo para não receber agora, ou ''. */
 export function atender(destino,receber,ocupado){ const eu=crypto.randomUUID(), c=canal(), certo=i=>i&&typeof i.nome==='string'&&typeof i.texto==='string';
  c.onmessage=e=>{ const d=e.data||{}; if(d.destino!==destino)return; if(d.tipo==='quem')c.postMessage({tipo:'aqui',id:d.id,de:eu,ocupado:ocupado()});
-  else if(d.tipo==='item'&&d.para===eu){ let erro=ocupado(); if(!erro)try{if(!certo(d.item))throw Error('O envio chegou incompleto.');receber(d.item)}catch(x){console.error(x);erro=x.message} c.postMessage({tipo:'recebido',id:d.id,erro}) } };
+  else if(d.tipo==='item'&&d.para===eu){ let erro=ocupado(); if(!erro)try{if(!certo(d.item))throw Error('O envio chegou incompleto.');receber(d.item)}catch(x){console.warn(x);erro=x.message} c.postMessage({tipo:'recebido',id:d.id,erro}) } };
  try{ const t=localStorage.getItem(chave(destino)); if(t){localStorage.removeItem(chave(destino));const i=JSON.parse(t);if(certo(i)&&Date.now()-i.t<HORA)receber(i)} }catch(x){console.error(x)} }

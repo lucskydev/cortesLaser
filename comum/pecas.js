@@ -58,11 +58,28 @@ export function sobrepoe(A,B){ if(!temCorte(A)||!temCorte(B))return false; const
  return false }
 
 /* ---------- volta do desenho ---------- */
-/* Troca as peças da chapa pelas do desenho corrigido, sem tirar nada do lugar. A escolha feita para uma linha continua se a linha
-   não mudou. Devolve {chapa,mudaram,sumiram,novas}: ids das colocadas que mudaram e das retiradas, e peças ainda fora da chapa. */
 const mesma=(a,b)=>a.op===b.op&&a.regra===b.regra&&JSON.stringify(a.subs.map(s=>[s.ini,s.seg,s.z]))===JSON.stringify(b.subs.map(s=>[s.ini,s.seg,s.z]));
-export function atualizar(chapa,antes,depois){ const N=new Map(depois.map(p=>[p.id,p])),V=new Set(antes.map(p=>p.id)),r={chapa:[],mudaram:[],sumiram:[],novas:depois.filter(p=>!V.has(p.id))};
- for(const c of chapa){ const n=N.get(c.peca.id); if(!n){r.sumiram.push(c.id);continue}
-  const E=new Map(c.peca.ents.map(e=>[e.id,e])), igual=n.ents.length===c.peca.ents.length&&n.ents.every(e=>E.has(e.id)&&mesma(E.get(e.id),e)); if(!igual)r.mudaram.push(c.id);
-  const itens={}; for(const e of n.ents)if(c.itens[e.id]&&E.has(e.id)&&mesma(E.get(e.id),e))itens[e.id]=c.itens[e.id]; r.chapa.push(trocar(c,{peca:n,itens})) }
+const areaCx=p=>{const b=limites(p).d;return(b[2]-b[0])*(b[3]-b[1])};
+/* A peça de corte sobre a qual o objeto está: a menor que contém a maior parte dele. Duas peças só encostadas não contam. */
+export function anfitriao(o,todos){ const b=limites(o).d,A=areaCx(o); let M=null,pts=null; for(const h of todos){ if(h===o||!temCorte(h))continue; const a=areaCx(h); if(a<=A+1e-6||M&&a>=M.a)continue; const c=limites(h).d; if(!cruzaCx(b,c))continue; if(!pts){const P=mundoEnts(o).flatMap(e=>e.subs.flatMap(s=>s.pts)),k=Math.max(1,Math.floor(P.length/80));pts=P.filter((_,i)=>i%k===0);pts.push([(b[0]+b[2])/2,(b[1]+b[3])/2])}
+  const[u,v]=giro(h.rot),m=mapa(h),n=pts.filter(([x,y])=>{x-=h.cx;y-=h.cy;return m.v(u*x+v*y,-v*x+u*y)===2}).length; if(n>pts.length/2)M={a,h} } return M&&M.h }
+// objetos que devem andar juntos na chapa: a peça com o que está sobre ela, e os agrupados. Devolve listas de ids
+export function conjuntos(pecas){ const P=pecas.map(p=>colocar(p,{id:p.id})),uf=new UF(P.length),N=new Map(P.map((p,i)=>[p,i])),G=new Map(); P.forEach((p,i)=>{const h=anfitriao(p,P);if(h)uf.u(i,N.get(h));const g=p.peca.grupo;if(g){if(G.has(g))uf.u(i,G.get(g));else G.set(g,i)}}); const r=new Map(); P.forEach((p,i)=>{const k=uf.f(i);if(!r.has(k))r.set(k,[]);r.get(k).push(p.id)}); return[...r.values()] }
+// coloca um desenho novo na chapa, no lugar em que foi desenhado, com os conjuntos já juntados
+export function colocarDesenho(pecas,kerf){ const r=pecas.map(p=>colocar(p,{kerf:!!(p.kerf??kerf)})); for(const l of conjuntos(pecas))if(l.length>1){const g=novoId(),S=new Set(l);for(const c of r)if(S.has(c.peca.id))c.grupo=g} return r }
+/* Troca as peças da chapa pelas do desenho corrigido. Cada cópia fica onde está, pois a referência é a maior peça de corte de cada
+   conjunto; o que mudou de lugar em relação a ela acompanha. A escolha feita para uma linha continua se a linha não mudou.
+   conhecidas: ids que o desenho tinha na última troca; as que sumiram dele saem da chapa, e as que a pessoa tirou da chapa não voltam.
+   Devolve {chapa,mudaram,sumiram,novas}. */
+export function atualizar(chapa,depois,conhecidas=new Set()){ const N=new Map(depois.map(p=>[p.id,p])),na=new Set(chapa.map(c=>c.peca.id)),r={chapa:[],mudaram:[],sumiram:[],novas:[]};
+ const nova=p=>!na.has(p.id)&&!conhecidas.has(p.id), D=depois.map(p=>colocar(p,{id:p.id})),I=new Map(D.map(d=>[d.id,d])), I2=new Map(); for(const c of chapa){const k=c.grupo?'g'+c.grupo:'p'+c.id;if(!I2.has(k))I2.set(k,[]);I2.get(k).push(c)}
+ // de quem cada objeto novo depende: sobe de anfitrião em anfitrião até achar algo que já está na chapa; agrupados valem como um
+ const dono=d=>{ const visto=new Set(); let f=[d]; while(f.length){const o=f.shift();if(visto.has(o.id))continue;visto.add(o.id);if(o!==d&&na.has(o.id))return o.id;const h=anfitriao(o,D);if(h)f.push(h);if(o.peca.grupo)f.push(...D.filter(x=>x.peca.grupo===o.peca.grupo))} return null };
+ const deles=new Map(); for(const d of D)if(nova(d.peca)){const k=dono(d);if(k){if(!deles.has(k))deles.set(k,[]);deles.get(k).push(d.peca)}else r.novas.push(d.peca)}
+ const R=(g,x,y)=>{const[c,s]=giro(g);return[c*x-s*y,s*x+c*y]}, rel=(a,p)=>{const[x,y]=R(-a.giro,p.x-a.x,p.y-a.y);return{x,y,g:(p.giro-a.giro+720)%360}};
+ for(const l of I2.values()){ const V=[]; for(const c of l){if(N.has(c.peca.id))V.push(c);else if(conhecidas.has(c.peca.id))r.sumiram.push(c.id);else r.chapa.push(c)} if(!V.length)continue;
+  const ref=V.reduce((a,b)=>(temCorte(b)?1e9:0)+areaCx(b)>(temCorte(a)?1e9:0)+areaCx(a)?b:a), nr=N.get(ref.peca.id), poe=p=>{const q=rel(nr,p),[x,y]=R(ref.rot,q.x,q.y);return{cx:ref.cx+x,cy:ref.cy+y,rot:(ref.rot+q.g)%360}}; let g=ref.grupo;
+  const feitas=V.map(c=>{ const n=N.get(c.peca.id),E=new Map(c.peca.ents.map(e=>[e.id,e])),igual=n.ents.length===c.peca.ents.length&&n.ents.every(e=>E.has(e.id)&&mesma(E.get(e.id),e)),itens={}; for(const e of n.ents)if(c.itens[e.id]&&E.has(e.id)&&mesma(E.get(e.id),e))itens[e.id]=c.itens[e.id];
+   const a=rel(ref.peca,c.peca),b=rel(nr,n),andou=c!==ref&&(Math.hypot(a.x-b.x,a.y-b.y)>1e-4||Math.abs(a.g-b.g)>1e-6); if(!igual||andou)r.mudaram.push(c.id); return trocar(c,{peca:n,itens,...(andou?poe(n):{})}) });
+  const ns=[...new Set(V.map(c=>c.peca.id))].flatMap(i=>deles.get(i)||[]).map(p=>{const q=poe(p);return colocar(p,{x:q.cx,y:q.cy,giro:q.rot,kerf:!!p.kerf})}); if(ns.length){g=g||novoId();r.mudaram.push(...ns.map(c=>c.id));feitas.push(...ns);feitas.forEach(c=>c.grupo=g)} r.chapa.push(...feitas) }
  return r }

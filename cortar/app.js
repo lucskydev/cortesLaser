@@ -1,12 +1,12 @@
 // Etapa Cortar: escolhe as operações, organiza na chapa, simula, contorna e executa na Falcon A1.
 import {caixa,uniao,cruzaCx,segs,dPS,UF,giro,dentroPoli} from '../comum/geometria.js';
 import {lerSVG,escreverSVG} from '../comum/svg.js';
-import {OPS as ORDEM,novoId,criarPecas,colocar,trocar,tr,mundoEnts,limites,temCorte,mapa,naBorda,sobrepoe} from '../comum/pecas.js';
+import {OPS as ORDEM,novoId,criarPecas,colocar,colocarDesenho,atualizar,trocar,tr,mundoEnts,limites,temCorte,mapa,naBorda,sobrepoe} from '../comum/pecas.js';
 import {MESA,MDF3,num,gerar,ler} from '../comum/gcode.js';
 import {preparar,paraDesenho} from '../comum/preparo.js';
 import {atrair,arrumar} from '../comum/aproveita.js';
 import {abrir,salvar,lerMaterial,CHAPA,LIM} from '../comum/arquivos.js';
-import {atender} from '../comum/passagem.js';
+import {atender,enviar as mandar} from '../comum/passagem.js';
 import {TESTES,faixaInicial,confereFaixa,grade,paresKerf} from '../comum/testes.js';
 const $=i=>document.getElementById(i), NS='http://www.w3.org/2000/svg', MX=MESA.w, MY=MESA.h, OPS=['preenche','grava','corte']; // ordem do desenho na tela
 const CORES={grava:'#0033e6',preenche:'#1b1b1b',corte:'#e00000'}, NOMES={grava:'Gravação',preenche:'Preenchimento',corte:'Corte'}, copia=o=>JSON.parse(JSON.stringify(o));
@@ -34,7 +34,7 @@ function posicionar(nv){ const oc=pecas.map(p=>lm(p)),b=uniao(nv.map(p=>lm(p))),
 
 
 async function importar(arqs){ if(fase==='ocupada')return; if(TESTE){alertaSim('Saia do teste antes de importar um arquivo.');return} if(SIM)sair(); const pj=[...arqs].find(a=>/\.cortes$/i.test(a.name)); if(pj){if(await podeTrocar())await abrirArqProj(pj);return} const ant=foto(); let novo=false; const nsel=new Set();
- for(const a of arqs){ const av=[]; try{ const t=await a.text(); let P; if(/\.desenho$/i.test(a.name))P=abrir(t,'desenho').pecas; else{const r=lerSVG(t);av.push(...r.av.filter(x=>!/sem estar em vermelho/.test(x)));P=criarPecas(r.ents,a.name.slice(0,200))}
+ for(const a of arqs){ const av=[]; try{ const t=await a.text(); let P; if(/\.desenho$/i.test(a.name)){const D=abrir(t,'desenho').pecas;if(D.length){entraDesenho(D,{nome:a.name});continue}P=D}else{const r=lerSVG(t);av.push(...r.av.filter(x=>!/sem estar em vermelho/.test(x)));P=criarPecas(r.ents,a.name.slice(0,200))}
    if(!P.length)av.push('Nada para executar: o arquivo não tem linhas nem preenchimentos.'); else{ const nv=P.map(p=>colocar(p)),m=posicionar(nv); if(m)av.push(m); pecas.push(...nv); nv.forEach(p=>nsel.add(p.id)); novo=true } }
   catch(e){ console.warn(e); av.push('Não consegui abrir: '+e.message) }
   avisosArq=avisosArq.filter(x=>x.arq!==a.name); if(av.length)avisosArq.push({arq:a.name,av}) }
@@ -42,7 +42,14 @@ async function importar(arqs){ if(fase==='ocupada')return; if(TESTE){alertaSim('
 
 // peças vindas de outra etapa: entram na chapa, e mais nada
 const semReceber=()=>fase==='ocupada'||fase==='abrindo'?'A cortadora está trabalhando. Espere terminar e envie de novo.':TESTE?'O Cortar está com um teste de material aberto. Saia do teste e envie de novo.':$('conf').open||$('dsalva').open?'O Cortar está esperando uma resposta sua. Responda lá e envie de novo.':'';
-function receber(i){ const P=abrir(i.texto,'desenho').pecas; if(!P.length)throw Error('O desenho está vazio.'); if(SIM)sair(); if(REG)regua(false); const nv=P.map(p=>Object.assign(colocar(p,{kerf:!!i.kerf}),{origem:i.nome})); let m=''; trocaModo(false); acao(()=>{m=posicionar(nv);pecas.push(...nv);sel=new Set(nv.map(p=>p.id))}); avisosArq=avisosArq.filter(x=>x.arq!==i.nome); if(m){avisosArq.push({arq:i.nome,av:[m]});painel()} }
+function receber(i){ const P=abrir(i.texto,'desenho').pecas; if(!P.length)throw Error('O desenho está vazio.'); if(SIM)sair(); if(REG)regua(false); trocaModo(false); entraDesenho(P,i) }
+// desenho novo entra em um lugar livre; se as peças já estão na chapa, são corrigidas onde estão
+function entraDesenho(P,{nome,kerf=false,tinha=[]}){ const tem=new Set(pecas.map(p=>p.peca.id)),volta=P.some(p=>tem.has(p.id)),av=[]; let nv=[],r=null; acao(()=>{ let N=P; if(volta){r=atualizar(pecas,P,new Set(tinha));pecas=r.chapa;N=r.novas} nv=N.length?colocarDesenho(N,kerf):[]; nv.forEach(p=>p.origem=nome); if(nv.length){const m=posicionar(nv);if(m)av.push(m)} pecas.push(...nv); sel=new Set([...(r?r.mudaram:[]),...nv.map(p=>p.id)]) });
+ if(r){ const s=(n,a,b)=>n?n+' '+(n>1?b:a):'',t=[s(r.mudaram.length,'peça corrigida no lugar','peças corrigidas no lugar'),s(nv.length,'nova','novas'),s(r.sumiram.length,'retirada','retiradas')].filter(Boolean); av.unshift('Desenho atualizado: '+(t.join(', ')||'nada mudou')+'.') } avisosArq=avisosArq.filter(x=>x.arq!==nome); if(av.length){avisosArq.push({arq:nome,av});painel()} }
+// manda o que está na chapa para o Desenhar. O lugar na chapa passa a ser o lugar no desenho, para a pessoa ver tudo como está aqui
+async function editarDesenho(){ if(!livreProj()||!pecas.length)return; menuProj(false); const M=new Map(); for(const c of pecas)if(!M.has(c.peca.id)){const{grupo,...q}=c.peca;M.set(c.peca.id,{...q,x:c.cx,y:c.cy,giro:c.rot,kerf:!!c.kerf,...(grupo?{grupo}:{})})}
+ const poeB=l=>{for(const p of l){const n=M.get(p.peca.id);if(n&&n.ents===p.peca.ents)p.peca=n}}; poeB(pecas);[...hist,...fut].forEach(f=>poeB(f.p)); const nome=PROJ.nome||nomeBase(); let r; try{r=await mandar('desenhar',{nome,texto:salvar('desenho',{pecas:[...M.values()]}),modo:'abrir'})}catch(e){console.error(e);r={ok:false,motivo:'Não consegui enviar para o Desenhar.'}}
+ const t=!r.ok?r.motivo:r.aberta?'O desenho está na janela do Desenhar. Ao enviar de volta, cada peça continua no lugar.':window.open('../desenhar/','_blank')?'':'O navegador bloqueou a janela. Abra o Desenhar: o desenho já estará lá.'; avisosArq=avisosArq.filter(x=>x.arq!=='Desenhar'); if(t)avisosArq.push({arq:'Desenhar',av:[t]}); mudou() }
 
 /* ---------- aproveitamento ---------- */
 // arruma as selecionadas em volta das outras; sem seleção, ou com todas, arruma tudo
@@ -66,7 +73,7 @@ function trocaModo(l){ if(REG)regua(false); modoL=l; $('mpec').setAttribute('ari
 let PROJ={nome:'',arq:null}, salvo='';
 const marca=()=>JSON.stringify([pecas.map(p=>[p.id,p.peca.id,p.cx,p.cy,p.rot,p.kerf,p.grupo||'',p.itens]),AJ,FOLHA]), sujo=()=>TESTE?TESTE.antes.sujo:pecas.length>0&&marca()!==salvo;
 const projetoTexto=()=>salvar('corte',{pecas:[...new Map(pecas.map(p=>[p.peca.id,p.peca])).values()],folha:FOLHA,material:AJ,chapa:pecas});
-function nomeProj(){ const u=sujo(); $('nproj').textContent=PROJ.nome?PROJ.nome+(u?' (mudou)':''):''; document.title=(PROJ.nome?PROJ.nome.replace(/\.cortes$/,'')+(u?' *':'')+' · ':'')+'Cortar'; $('psalvar').disabled=$('pcomo').disabled=$('pexp').disabled=!pecas.length }
+function nomeProj(){ const u=sujo(); $('nproj').textContent=PROJ.nome?PROJ.nome+(u?' (mudou)':''):''; document.title=(PROJ.nome?PROJ.nome.replace(/\.cortes$/,'')+(u?' *':'')+' · ':'')+'Cortar'; $('psalvar').disabled=$('pcomo').disabled=$('pexp').disabled=$('pdes').disabled=!pecas.length }
 const TIPO=[{description:'Trabalho de corte',accept:{'application/x-cortes-laser':['.cortes']}}], livreProj=()=>fase!=='ocupada'&&!SIM&&!TESTE;
 const nomeBase=()=>(pecas[0].origem||pecas[0].peca.nome||'trabalho').replace(/\.(svg|desenho)$/i,'');
 function erroProj(t){ alertaSim(t) }
@@ -203,7 +210,7 @@ $('arr').onclick=arruma;$('pk').onchange=()=>{const v=$('pk').checked;acao(()=>e
 const leFolha=()=>{const w=parseFloat($('fw').value),h=parseFloat($('fh').value),[a,b]=LIM.chapa;if(w>=a&&w<=b&&h>=a&&h<=b){if(w!==FOLHA.w||h!==FOLHA.h)acao(()=>FOLHA={w,h})}else{mostraFolha();$('fn').textContent=`Use de ${a} a ${b} mm.`}};$('fw').onchange=$('fh').onchange=leFolha;$('fp').onclick=()=>{$('fw').value=CHAPA.w;$('fh').value=CHAPA.h;leFolha()};['fw','fh'].forEach(i=>$(i).onkeydown=e=>{if(e.key==='Enter')$(i).blur()});
 // alinha a figura (ou as figuras, em conjunto) com a maior peça da seleção, de preferência uma com corte
 $('cen').onclick=()=>{const s=esc();if(s.length<2)return;const a=p=>{const b=limites(p).d;return(b[2]-b[0])*(b[3]-b[1])+(temCorte(p)?1e9:0)},R=s.reduce((m,p)=>a(p)>a(m)?p:m),b=limites(R).d,f=s.filter(p=>p!==R&&!(R.grupo&&p.grupo===R.grupo)),g=uniao(f.map(p=>limites(p).d));acao(()=>f.forEach(p=>moveP(p,(b[0]+b[2]-g[0]-g[2])/2,(b[1]+b[3]-g[1]-g[3])/2)))};
-$('mproj').onclick=()=>menuProj($('lproj').hidden);$('pnovo').onclick=novoProj;$('pabrir').onclick=abrirProj;$('psalvar').onclick=()=>salvarProj(false);$('pcomo').onclick=()=>salvarProj(true);$('pexp').onclick=exportar;$('arqp').onchange=()=>{const f=$('arqp').files[0];$('arqp').value='';if(f)abrirArqProj(f)};
+$('mproj').onclick=()=>menuProj($('lproj').hidden);$('pnovo').onclick=novoProj;$('pabrir').onclick=abrirProj;$('psalvar').onclick=()=>salvarProj(false);$('pcomo').onclick=()=>salvarProj(true);$('pexp').onclick=exportar;$('pdes').onclick=editarDesenho;$('arqp').onchange=()=>{const f=$('arqp').files[0];$('arqp').value='';if(f)abrirArqProj(f)};
 addEventListener('pointerdown',e=>{if(!$('lproj').hidden&&!e.target.closest('.menu'))menuProj(false)});
 $('med').onclick=()=>{regua(!REG);T.focus({preventScroll:true})};
 $('zmais').onclick=()=>zoom(.8);$('zmenos').onclick=()=>zoom(1.25);$('zmesa').onclick=verMesa;

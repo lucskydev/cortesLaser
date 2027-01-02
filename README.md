@@ -3,6 +3,7 @@
 Programas que rodam no navegador, sem servidor, e funcionam sem internet depois da primeira visita:
 
 - **Gerar** (`gerar/`, novo, em teste): monta caixas de MDF de 3 mm pelas medidas e entrega as peças separadas. Vai substituir o gerador de caixas.
+- **Desenhar** (`desenhar/`, novo, em teste): cria formas, linhas e textos e coloca figuras SVG sobre as peças.
 - **Cortar** (`cortar/`, novo, em teste): importa SVG, define a operação de cada linha, organiza a chapa e executa na **Creality Falcon A1**. Vai substituir o gerenciador.
 - **Gerenciador de cortes** (`laser/`): importa qualquer SVG, organiza as peças na mesa, simula, faz o contorno de conferência, grava, preenche e corta na **Creality Falcon A1** pelo cabo USB.
 - **Gerador de caixas** (`caixas/`): gera SVG de caixas de MDF de 3 mm, com visualização 3D. O botão **Enviar para o laser** coloca as peças na mesa do gerenciador.
@@ -23,6 +24,13 @@ Uma versão nova é baixada em segundo plano e só entra depois de fechar todas 
 - Mesmas caixas do gerador atual, com peças separadas e na medida exata. Chapa, aproveitamento e kerf ficam no Cortar.
 - **Enviar para o Cortar** leva as peças para a chapa, com o kerf ligado. Nunca liga o laser.
 - **Salvar caixa** guarda as medidas em um arquivo `.caixa`, para gerar de novo. **Baixar SVG** sai sem kerf: ao importar no Cortar, ligue **Compensar o kerf**.
+
+## Desenhar (novo, em teste)
+- **Ferramentas:** linha por pontos, retângulo (com cantos arredondados), elipse, polígono e texto. Shift faz quadrado, círculo ou linha reta; Alt solta do alinhamento.
+- **Textos:** sem serifa, com serifa, manuscrita, estêncil e traço único. Entram como preenchimento, e o de traço único como gravação. Continuam editáveis no arquivo `.desenho`. As licenças estão em `comum/fontes/LICENCAS.txt`.
+- **Inserir SVG:** com uma peça selecionada, a figura entra no centro dela e é reduzida para caber. Textos não convertidos ganham uma das fontes do programa.
+- **Organizar:** alinhar, girar, espelhar, agrupar, e **Desmontar**, que separa as linhas de uma figura.
+- **Enviar para o Cortar:** o que está sobre uma peça anda junto com ela. No Cortar, **Arquivo → Editar no Desenhar** traz o desenho de volta; ao reenviar, cada peça é corrigida no lugar, com as cópias.
 
 ## Cortar (novo, em teste)
 | No SVG | O que faz |
@@ -90,8 +98,8 @@ A compensação vale só no modo **Peças separadas** e na caixa angular: nos mo
 ## Para quem for alterar
 - Rode `./versao.sh` antes de cada commit que mude os programas. Sem isso, quem já instalou não recebe a mudança.
 - `testes/falcon-simulada.js` simula a cortadora no navegador; `testes/quadrados-referencia.gcode` é o G-code do Falcon Design Space usado como referência.
-- `comum/` tem a base dos novos programas (Gerar, Desenhar e Cortar), usada por `gerar/` e `cortar/`. O gerenciador e o gerador atuais não a usam.
-- Os testes dessa base ficam em `http://localhost:8000/testes/base-comum.html`; os das telas, em `testes/gerar-tela.js` e `testes/cortar-tela.js`.
+- `comum/` tem a base dos novos programas (Gerar, Desenhar e Cortar), usada por `gerar/`, `desenhar/` e `cortar/`. O gerenciador e o gerador atuais não a usam.
+- Os testes dessa base ficam em `http://localhost:8000/testes/base-comum.html`; os das telas, em `testes/gerar-tela.js`, `testes/desenhar-tela.js` e `testes/cortar-tela.js`.
 - Para testar no computador: `python3 -m http.server`, e abra `http://localhost:8000/`.
 
 ## Créditos e licença
