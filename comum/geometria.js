@@ -77,7 +77,8 @@ export class Mapa{ constructor(ss){ const b=caixa(ss.map(s=>[[s[0],s[1]],[s[2],s
  i(x,y){const a=Math.floor((x-this.x)/this.r),b=Math.floor((y-this.y)/this.r);return a<0||b<0||a>=this.w||b>=this.h?-1:b*this.w+a}
  c(a,b){return[this.x+(a+.5)*this.r,this.y+(b+.5)*this.r]}
  v(x,y){const k=this.i(x,y);return k<0?0:this.d[k]}
- dentro(x,y){ const v=this.v(x,y); if(v!==1)return v===2; if(this.ss.some(s=>dPS(x,y,s)<.1))return false;
+ dentro(x,y){ const v=this.v(x,y),r=this.r; if(v===0)return false; if(v===2&&[-r,0,r].every(i=>[-r,0,r].every(j=>this.v(x+i,y+j)===2)))return true; // perto da borda, mede de verdade
+  if(this.ss.some(s=>dPS(x,y,s)<.1))return false;
   const a=Math.floor((x-this.x)/this.r),b=Math.floor((y-this.y)/this.r);
   for(let n=1;n<4;n++)for(let i=-n;i<=n;i++)for(let j=-n;j<=n;j++){if(Math.max(Math.abs(i),Math.abs(j))!==n)continue;const p=this.c(a+i,b+j),w=this.v(...p);if(w===1)continue;const t=[x,y,p[0],p[1]];if(!this.ss.some(s=>tocam(t,s)))return w===2}
   return false } }

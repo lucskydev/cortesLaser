@@ -4,6 +4,7 @@ import {lerSVG,escreverSVG} from '../comum/svg.js';
 import {OPS as ORDEM,novoId,criarPecas,colocar,trocar,tr,mundoEnts,limites,temCorte,mapa,naBorda,sobrepoe} from '../comum/pecas.js';
 import {MESA,MDF3,num,gerar,ler} from '../comum/gcode.js';
 import {preparar,paraDesenho} from '../comum/preparo.js';
+import {atrair,arrumar} from '../comum/aproveita.js';
 import {abrir,salvar,lerMaterial,CHAPA,LIM} from '../comum/arquivos.js';
 import {atender} from '../comum/passagem.js';
 import {TESTES,faixaInicial,confereFaixa,grade,paresKerf} from '../comum/testes.js';
@@ -42,6 +43,15 @@ async function importar(arqs){ if(fase==='ocupada')return; if(TESTE){alertaSim('
 // peças vindas de outra etapa: entram na chapa, e mais nada
 const semReceber=()=>fase==='ocupada'||fase==='abrindo'?'A cortadora está trabalhando. Espere terminar e envie de novo.':TESTE?'O Cortar está com um teste de material aberto. Saia do teste e envie de novo.':$('conf').open||$('dsalva').open?'O Cortar está esperando uma resposta sua. Responda lá e envie de novo.':'';
 function receber(i){ const P=abrir(i.texto,'desenho').pecas; if(!P.length)throw Error('O desenho está vazio.'); if(SIM)sair(); if(REG)regua(false); const nv=P.map(p=>Object.assign(colocar(p,{kerf:!!i.kerf}),{origem:i.nome})); let m=''; trocaModo(false); acao(()=>{m=posicionar(nv);pecas.push(...nv);sel=new Set(nv.map(p=>p.id))}); avisosArq=avisosArq.filter(x=>x.arq!==i.nome); if(m){avisosArq.push({arq:i.nome,av:[m]});painel()} }
+
+/* ---------- aproveitamento ---------- */
+// arruma as selecionadas em volta das outras; sem seleção, ou com todas, arruma tudo
+const quaisArrumar=()=>{const s=esc();return s.length&&s.length<pecas.length?s:pecas};
+function arruma(){ if(TESTE||SIM||!pecas.length||fase==='ocupada')return; const f=parseFloat($('folga').value); if(!(f>=.5&&f<=20)){$('arn').textContent='Folga: de 0,5 a 20 mm.';return} $('arr').disabled=true; $('arn').textContent='Arrumando…';
+ setTimeout(()=>{ try{ if(fase==='ocupada'||SIM||TESTE)return; const Q=quaisArrumar(),S=new Set(Q),r=arrumar(Q,{w:UX(),h:UY(),folga:f,comum:$('lc').checked,fixas:pecas.filter(p=>!S.has(p)),percurso:lm,maquina:{w:MX,h:MY}}); if(!r.lugar.size){$('arn').textContent='Nenhuma peça cabe na chapa.';return}
+   acao(()=>{ for(const p of Q){const l=r.lugar.get(p.id);if(l)Object.assign(p,l)} if(r.fora.length){const F=new Set(r.fora),G=new Map();let y=0;for(const p of Q)if(F.has(p.id)){const k=p.grupo||p.id;if(!G.has(k))G.set(k,[]);G.get(k).push(p)} for(const l of G.values()){const b=uniao(l.map(lm));l.forEach(p=>moveP(p,Math.max(MX,FOLHA.w)+15-b[0],y-b[1]));y+=b[3]-b[1]+f}} });
+   const D=Q.filter(p=>r.lugar.has(p.id)),b=uniao(D.map(p=>limites(p).d)),n=r.fora.length; $('arn').textContent=`${D.length} ${D.length>1?'peças':'peça'} em ${nf(b[2]-b[0],0)} × ${nf(b[3]-b[1],0)} mm.`+(problemas.mm>1?` A linha comum poupa ${nf(problemas.mm,0)} mm de corte.`:'')+(n?` ${n>1?n+' não couberam e ficaram':'1 não coube e ficou'} à direita da chapa.`:'') }
+  catch(e){console.error(e);$('arn').textContent='Não consegui arrumar: '+e.message} finally{$('arr').disabled=false;painel()} },30) }
 
 /* ---------- operações ---------- */
 // [peça colocada, linha com a operação atual] do que está selecionado
@@ -88,7 +98,7 @@ function mover(dx,dy){if(sel.size)acao(()=>esc().forEach(p=>moveP(p,dx,dy)))}
 
 /* =====================  3. TELA  ===================== */
 const T=$('tela');
-let SIM=null, vista={x:-20,y:-MY-20,w:MX+40,h:MY+40}, arr=null, tDica=0, problemas={fora:[],sob:[],borda:[],folha:[],kerf:[]};
+let SIM=null, vista={x:-20,y:-MY-20,w:MX+40,h:MY+40}, arr=null, tDica=0, problemas={fora:[],sob:[],borda:[],folha:[],kerf:[],unidas:[],mm:0};
 const nf=(v,d=1)=>v.toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d});
 function aplicaVista(){$('tela').setAttribute('viewBox',[vista.x,vista.y,vista.w,vista.h].join(' '));if(SIM)redesenha();else if(T){desenhaMarcas();desenhaRegua()}}
 function verMesa(){const W=Math.max(MX,FOLHA.w),H=Math.max(MY,FOLHA.h);vista={x:-14,y:-H-12,w:W+26,h:H+28};aplicaVista()}
@@ -112,24 +122,26 @@ function desenhaMarcas(){ let s=''; const R=(b,c,t,e=0)=>`<rect x="${b[0]-e}" y=
 // gravação que começa sobre uma peça e termina fora dela
 function passaDaBorda(F){ const l=limites(F).d, P=pecas.filter(p=>p!==F&&temCorte(p)&&cruzaCx(l,limites(p,AJ.sobra).d)); if(!P.length)return false; const C=P.map(p=>[p,mapa(p),giro(p.rot)]),S=mundoEnts(F).flatMap(segs),tot=S.reduce((a,s)=>a+Math.hypot(s[2]-s[0],s[3]-s[1]),0),passo=Math.max(.5,tot/3000); let d=0,f=0;
  for(const s of S){const n=Math.max(1,Math.ceil(Math.hypot(s[2]-s[0],s[3]-s[1])/passo));for(let i=0;i<n;i++){const x=s[0]+(s[2]-s[0])*i/n,y=s[1]+(s[3]-s[1])*i/n;if(C.some(([p,m,[c,k]])=>m.v(c*(x-p.cx)+k*(y-p.cy),-k*(x-p.cx)+c*(y-p.cy))>0))d++;else f++;if(d&&f)return true}} return false }
-function verifica(){ pontosR=null; problemas={fora:pecas.filter(foraDaMesa).map(p=>p.id),sob:[],borda:pecas.filter(p=>!temCorte(p)&&passaDaBorda(p)).map(p=>p.id),folha:pecas.filter(p=>!foraDaMesa(p)&&foraDaFolha(p)).map(p=>p.id),kerf:preparar(pecas,AJ.kerf).semKerf}; for(let i=0;i<pecas.length;i++)for(let j=0;j<i;j++)if(!(pecas[i].grupo&&pecas[i].grupo===pecas[j].grupo)&&sobrepoe(pecas[j],pecas[i]))problemas.sob.push([pecas[j].id,pecas[i].id]) }
+function verifica(){ pontosR=null; problemas={fora:pecas.filter(foraDaMesa).map(p=>p.id),sob:[],borda:pecas.filter(p=>!temCorte(p)&&passaDaBorda(p)).map(p=>p.id),folha:pecas.filter(p=>!foraDaMesa(p)&&foraDaFolha(p)).map(p=>p.id),...(({semKerf,unidas,mm})=>({kerf:semKerf,unidas,mm}))(preparar(pecas,AJ.kerf))}; for(let i=0;i<pecas.length;i++)for(let j=0;j<i;j++)if(!(pecas[i].grupo&&pecas[i].grupo===pecas[j].grupo)&&sobrepoe(pecas[j],pecas[i]))problemas.sob.push([pecas[j].id,pecas[i].id]) }
 const escH=s=>s.replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
 function dica(t){clearTimeout(tDica);$('tam').textContent=t;tDica=setTimeout(painel,3500)}
 function painel(){ const s=esc(),n=s.length,b=n&&uniao(s.map(p=>limites(p,AJ.sobra).d)); $('ppeca').hidden=modoL||!!SIM||!!TESTE; $('pop').hidden=!!SIM||!!TESTE; telaTeste(); $('tsel').textContent=n?(n===1?'1 peça selecionada':n+' peças selecionadas'):'Nenhuma peça selecionada';
  const pv=(i,v)=>{$(i).disabled=v==null;if(document.activeElement!==$(i)||v==null)$(i).value=v==null?'':+v.toFixed(2)}; pv('px',n?b[0]:null);pv('py',n?b[1]:null);pv('pa',n===1?s[0].rot:null);
  $('tam').textContent=n?`Tamanho: ${nf(b[2]-b[0])} × ${nf(b[3]-b[1])} mm${n===1?' · '+s[0].peca.nome:''}`:pecas.length?'Clique em uma peça ou arraste em volta de várias.':'';
  ['g90','dup','exc'].forEach(i=>$(i).disabled=!n);$('jun').disabled=$('cen').disabled=n<2||unidades(s)<2;$('sep').disabled=!s.some(p=>p.grupo); const ck=s.filter(temCorte); $('pk').disabled=!ck.length; $('pk').checked=ck.length>0&&ck.every(p=>p.kerf); $('pk').indeterminate=ck.some(p=>p.kerf)&&!ck.every(p=>p.kerf); $('pkv').textContent='('+nf(AJ.kerf,2)+' mm)'; $('pkn').textContent=ck.length&&!ck.some(p=>p.kerf)?'Deixe desligado se o SVG já foi compensado, como o do gerador de caixas atual.':'';
+ $('arr').disabled=!pecas.length||!!TESTE; $('arr').textContent=n&&n<pecas.length?(n>1?`Arrumar as ${n} selecionadas`:'Arrumar a selecionada'):'Arrumar na chapa'; if(pecas.length<2)$('arn').textContent='';
  $('desf').disabled=!hist.length;$('ref').disabled=!fut.length;$('vazio').hidden=!!pecas.length;$('vazio').style.display=pecas.length?'none':'';
  const A=alvosOp(),os=new Set(A.map(([p,e])=>e.op)); $('opt').textContent=modoL?(lsel.size?(lsel.size>1?lsel.size+' linhas selecionadas':'1 linha selecionada'):'Nenhuma linha selecionada'):'Operação'; for(const q of $('opb').children){q.disabled=!A.length;q.setAttribute('aria-pressed',os.size===1&&os.has(q.dataset.op))}
  $('opn').textContent=!pecas.length?'':modoL?(lsel.size?'':'Clique em uma linha ou arraste em volta de várias. Shift soma.'):n?(os.size>1?'Mistura operações. Mudar aqui vale para a peça inteira; para mudar só uma linha, use Linhas.':'Vale para a peça inteira.'):'Selecione uma peça, ou use Linhas para mudar só uma parte.';
  const c={preenche:0,grava:0,corte:0},k={...c};for(const p of pecas){const f=p.forma;f.tot=f.tot||f.ents.map(e=>[e.op,e.op==='preenche'?1:segs(e).reduce((a,q)=>a+Math.hypot(q[2]-q[0],q[3]-q[1]),0)]);for(const[o,v]of f.tot){c[o]+=v;k[o]++}}
  const ln=(o,r,nome,v)=>`<tr><td><span class="cor" style="background:${r}"></span>${nome}</td><td>${v}</td></tr>`,m=v=>v>=1000?nf(v/1000,2)+' m':nf(v,0)+' mm';
- $('ops').innerHTML=ln('',"#1b1b1b",'Preenchimento',k.preenche?k.preenche+(k.preenche>1?' áreas':' área'):'nenhum')+ln('','#0033e6','Gravação',k.grava?m(c.grava):'nenhuma')+ln('','#e00000','Corte',k.corte?m(c.corte):'nenhum');
+ $('ops').innerHTML=ln('',"#1b1b1b",'Preenchimento',k.preenche?k.preenche+(k.preenche>1?' áreas':' área'):'nenhum')+ln('','#0033e6','Gravação',k.grava?m(c.grava):'nenhuma')+ln('','#e00000','Corte',k.corte?m(c.corte-problemas.mm):'nenhum')+(problemas.mm>1?`<tr><td>Linha comum</td><td>−${m(problemas.mm)}</td></tr>`:'');
  let h='';const B=(l,t)=>`<button data-sel="${l.join(',')}">${t}</button>`,F=problemas.fora,S=problemas.sob;
  if(F.length)h+=`<div class="er">${F.length>1?F.length+' peças saem':'1 peça sai'} da mesa de ${MX} × ${MY} mm.${F.some(i=>{const b=limites(pecas.find(p=>p.id===i)).d;return b[0]>=0&&b[1]>=0&&b[2]<=MX&&b[3]<=MY})?' O preenchimento precisa de '+nf(AJ.sobra,2)+' mm livres de cada lado.':''}${B(F,'Selecionar')}</div>`;
  if(problemas.folha.length)h+=`<div>${problemas.folha.length>1?problemas.folha.length+' peças saem':'1 peça sai'} da chapa de ${nf(FOLHA.w,0)} × ${nf(FOLHA.h,0)} mm.${B(problemas.folha,'Selecionar')}</div>`;
  const sc=semCor(); if(sc.length)h+=`<div>${sc.length>1?sc.length+' linhas vão':'1 linha vai'} ser cortada${sc.length>1?'s':''} sem estar em vermelho no desenho. Confira e clique em Cortar para confirmar, ou troque a operação.<button data-lin="${sc.join(',')}">Selecionar</button></div>`;
  if(problemas.kerf.length)h+=`<div>${problemas.kerf.length>1?problemas.kerf.length+' peças ficaram':'1 peça ficou'} sem compensar o kerf: as linhas de corte se tocam ou estão abertas.${B(problemas.kerf,'Selecionar')}</div>`;
+ const uk=problemas.unidas.filter(i=>pecas.find(p=>p.id===i).kerf); if(uk.length)h+=`<div>${uk.length} peças dividem linha de corte: o contorno delas fica sem kerf, e o encaixe sai um pouco mais folgado.${B(uk,'Selecionar')}</div>`;
  if(S.length)h+=`<div>${S.length>1?'Há peças sobrepostas.':'2 peças estão sobrepostas.'}${B([...new Set(S.flat())],'Selecionar')}</div>`;
  if(problemas.borda.length)h+=`<div>${problemas.borda.length>1?'Há gravações que passam':'Uma gravação passa'} da borda da peça.${B(problemas.borda,'Selecionar')}</div>`;
  avisosArq.forEach((a,i)=>h+=`<div><b>${escH(a.arq)}</b><br>${a.av.map(escH).join('<br>')}<button data-ok="${i}">Entendi</button></div>`);
@@ -168,14 +180,14 @@ T.addEventListener('pointerdown',e=>{ T.focus({preventScroll:true}); const q=pon
 T.addEventListener('pointermove',e=>{ if(REG&&!(arr&&arr.t==='vista')){const m=pontoRegua(e);REG.mira=m;if(REG.vivo)REG.b=m;desenhaRegua();return}
  if(!arr)return;
  if(arr.t==='vista'){const k=pxmm();vista.x=arr.v.x-(e.clientX-arr.x)*k;vista.y=arr.v.y-(e.clientY-arr.y)*k;aplicaVista();return}
- const q=ponto(e); if(arr.t==='peca'){let dx=q[0]-arr.a[0],dy=q[1]-arr.a[1];if(!arr.mv&&Math.hypot(dx,dy)<3*pxmm())return;arr.mv=true;if(e.shiftKey)Math.abs(dx)>Math.abs(dy)?dy=0:dx=0;for(const[p,x,y]of arr.o){p.cx=x+dx;p.cy=y+dy}problemas.sob=problemas.borda=[];desenhaPecas();painel()}
+ const q=ponto(e); if(arr.t==='peca'){let dx=q[0]-arr.a[0],dy=q[1]-arr.a[1];if(!arr.mv&&Math.hypot(dx,dy)<3*pxmm())return;arr.mv=true;if(e.shiftKey)Math.abs(dx)>Math.abs(dy)?dy=0:dx=0;for(const[p,x,y]of arr.o){p.cx=x+dx;p.cy=y+dy} if($('enc').checked&&!e.altKey&&!TESTE){const M=arr.o.map(o=>o[0]);if(M.length<=12){const S=new Set(M),a=atrair(M,pecas.filter(p=>!S.has(p)),Math.max(.8,Math.min(4,7*pxmm())));if(a&&(!e.shiftKey||!(dx?a[1]:a[0])))for(const p of M)moveP(p,...a)}}problemas.sob=problemas.borda=[];desenhaPecas();painel()}
  else{arr.b=q;const a=arr.a,b=[Math.min(a[0],q[0]),Math.min(a[1],q[1]),Math.max(a[0],q[0]),Math.max(a[1],q[1])];const den=l=>l[0]>=b[0]&&l[1]>=b[1]&&l[2]<=b[2]&&l[3]<=b[3]; if(modoL){lsel=new Set(arr.base);for(const p of pecas)for(const e of mundoEnts(p))if(den(caixa(e.subs.map(s=>s.pts))))e.ids.forEach(i=>lsel.add(p.id+'/'+i))}else{sel=new Set(arr.base);for(const p of pecas)if(den(limites(p).d))sel.add(p.id);sel=new Set(juntas([...sel]))}desenhaMarcas();painel()} });
 function solta(c,e){ const a=arr;arr=null;if(!a)return; if(a.t==='regua'){if(!c&&REG&&e&&Math.hypot(e.clientX-a.x,e.clientY-a.y)>6){REG.b=pontoRegua(e);REG.vivo=false}desenhaRegua();return} if(a.t==='peca'&&a.mv){if(c)volta(a.f);else{hist.push(a.f);fut=[]}mudou()}else{ if(TESTE&&a.t==='peca'&&!c)escolhe(a.a); desenhaMarcas() } }
 T.addEventListener('pointerup',e=>solta(false,e));T.addEventListener('pointercancel',()=>solta(true));T.addEventListener('contextmenu',e=>e.preventDefault());
 T.addEventListener('wheel',e=>{e.preventDefault();const q=ponto(e);zoom(Math.exp(Math.max(-1,Math.min(1,e.deltaY/300))),q[0],-q[1])},{passive:false});
 
 /* ---------- teclado e botões ---------- */
-addEventListener('keydown',e=>{ const k=e.key.toLowerCase(),c=e.ctrlKey||e.metaKey; if(c&&(k==='o'||k==='s')){e.preventDefault();if($('conf').open||$('dsalva').open)return;if(k==='o')abrirProj();else salvarProj(e.shiftKey);return} if(k==='escape'&&!$('lproj').hidden){menuProj(false);$('mproj').focus();return} if(SIM){if(k==='escape')sair();else if(k===' '&&e.target.localName!=='button'){e.preventDefault();tocar()}return} if(fase!=='off'&&fase!=='pronta'||$('conf').open||$('dsalva').open||/^(input|select)$/i.test(e.target.localName))return;
+addEventListener('keydown',e=>{ const k=e.key.toLowerCase(),c=e.ctrlKey||e.metaKey; if(c&&(k==='o'||k==='s')){e.preventDefault();if($('conf').open||$('dsalva').open)return;if(k==='o')abrirProj();else salvarProj(e.shiftKey);return} if(k==='escape'&&!$('lproj').hidden){menuProj(false);$('mproj').focus();return} if(SIM){if(k==='escape')sair();else if(k===' '&&e.target.localName!=='button'){e.preventDefault();tocar()}return} if(fase!=='off'&&fase!=='pronta'||$('conf').open||$('dsalva').open||/^(input|select)$/i.test(e.target.localName)&&e.target.type!=='checkbox')return;
  if(REG&&k==='escape'){e.preventDefault();arr=null;regua(false);return} if(k==='escape'&&arr){solta(true);return} if(arr)return; if(k==='m'&&!c){regua(!REG);return} if(TESTE&&!(k.startsWith('arrow')||(k==='r'&&!c)||(c&&(k==='z'||k==='y'))))return; if(TESTE)sel=new Set(pecas.map(p=>p.id)); if(k==='l'&&!c){trocaModo(!modoL);return} if(modoL&&!(c&&(k==='z'||k==='y'))){ if(k==='escape'){lsel.clear();desenhaMarcas();painel()} else if(c&&k==='a'){e.preventDefault();lsel=new Set(pecas.flatMap(p=>p.peca.ents.map(x=>p.id+'/'+x.id)));desenhaMarcas();painel()} return }
  const s=e.shiftKey?10:e.altKey?.1:1,st={arrowleft:[-s,0],arrowright:[s,0],arrowup:[0,s],arrowdown:[0,-s]}[k];
  let f=null; if(st&&!c&&sel.size)f=()=>mover(...st);else if(c&&k==='z')f=e.shiftKey?refazer:desfazer;else if(c&&k==='y')f=refazer;else if(c&&k==='d')f=duplicar;else if(c&&k==='a')f=()=>{sel=new Set(pecas.map(p=>p.id));desenhaMarcas();painel()};else if(!c&&k==='r')f=()=>girar(90);else if(k==='delete'||k==='backspace')f=excluir;else if(k==='escape')f=()=>{sel.clear();desenhaMarcas();painel()};
@@ -187,7 +199,7 @@ campo('px',v=>mover(v-lim()[0],0));campo('py',v=>mover(0,v-lim()[1]));campo('pa'
 $('abrir').onclick=()=>$('arq').click();$('arq').onchange=()=>{const f=[...$('arq').files];$('arq').value='';importar(f)};
 $('desf').onclick=desfazer;$('ref').onclick=refazer;$('g90').onclick=()=>girar(90);$('dup').onclick=duplicar;$('exc').onclick=excluir;$('jun').onclick=juntar;$('sep').onclick=separar;
 $('mpec').onclick=()=>trocaModo(false);$('mlin').onclick=()=>trocaModo(true);$('opb').onclick=e=>{const b=e.target.closest('button');if(b)mudaOp(b.dataset.op)};
-$('pk').onchange=()=>{const v=$('pk').checked;acao(()=>esc().filter(temCorte).forEach(p=>p.kerf=v))};
+$('arr').onclick=arruma;$('pk').onchange=()=>{const v=$('pk').checked;acao(()=>esc().filter(temCorte).forEach(p=>p.kerf=v))};
 const leFolha=()=>{const w=parseFloat($('fw').value),h=parseFloat($('fh').value),[a,b]=LIM.chapa;if(w>=a&&w<=b&&h>=a&&h<=b){if(w!==FOLHA.w||h!==FOLHA.h)acao(()=>FOLHA={w,h})}else{mostraFolha();$('fn').textContent=`Use de ${a} a ${b} mm.`}};$('fw').onchange=$('fh').onchange=leFolha;$('fp').onclick=()=>{$('fw').value=CHAPA.w;$('fh').value=CHAPA.h;leFolha()};['fw','fh'].forEach(i=>$(i).onkeydown=e=>{if(e.key==='Enter')$(i).blur()});
 // alinha a figura (ou as figuras, em conjunto) com a maior peça da seleção, de preferência uma com corte
 $('cen').onclick=()=>{const s=esc();if(s.length<2)return;const a=p=>{const b=limites(p).d;return(b[2]-b[0])*(b[3]-b[1])+(temCorte(p)?1e9:0)},R=s.reduce((m,p)=>a(p)>a(m)?p:m),b=limites(R).d,f=s.filter(p=>p!==R&&!(R.grupo&&p.grupo===R.grupo)),g=uniao(f.map(p=>limites(p).d));acao(()=>f.forEach(p=>moveP(p,(b[0]+b[2]-g[0]-g[2])/2,(b[1]+b[3]-g[1]-g[3])/2)))};

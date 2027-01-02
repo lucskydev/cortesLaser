@@ -40,9 +40,9 @@ export function gerar(pecas,aj){ const o=[], P=[0,0]; let S=null,F=null,pos=P,mn
       t.forEach((q,i)=>{ if(i&&Math.abs(q[0]-t[i-1][1])>2*so+8){g1([t[i-1][1]+dir*so,w.y],0,a.v);g0([q[0]-dir*so,w.y])} g1([q[0],w.y],0,a.v);g1([q[1],w.y],s,a.v) });
       g1([t[t.length-1][1]+dir*so,w.y],0,a.v); dir=-dir } } } });
  if(aj.corte.on){ let C=W.filter(x=>temCorte(x.p)).map(x=>({...x,f:Math.max(...de(x,'corte').map(e=>forca(de0(e))))})), ult='', ar='M8'; const corta=(c,a)=>{if(ck(a)!==ult){abre('corte',a,ar);ult=ck(a);ar=''}linhaG(c,a)};
-   while(C.length){ const mf=Math.min(...C.map(x=>x.f)); let k=-1; C.forEach((x,i)=>{if(x.f===mf&&(k<0||dist([x.p.cx,x.p.cy],pos)<dist([C[k].p.cx,C[k].p.cy],pos)))k=i}); const x=C.splice(k,1)[0],L=c=>c.flatMap(e=>e.subs.map(t=>({t,a:de0(e)}))),loc=L(x.p.forma.ents.filter(e=>e.op==='corte')),mun=L(de(x,'corte'));
-    // primeiro o que está por dentro; por último as linhas que soltam a peça da chapa, mesmo que tenham ajuste mais fraco
-    const fx=loc.map(({t,a},i)=>({c:mun[i].t,a,b:naBorda(x.p,t)?1e6:0,n:loc.reduce((q,{t:z},j)=>q+(j!==i&&z.closed&&dentroPoli(t.pts[0],z.pts)?1:0),0)})),gr=new Map();
+   while(C.length){ const mf=Math.min(...C.map(x=>x.f)); let k=-1; C.forEach((x,i)=>{if(x.f===mf&&(k<0||dist([x.p.cx,x.p.cy],pos)<dist([C[k].p.cx,C[k].p.cy],pos)))k=i}); const x=C.splice(k,1)[0],L=c=>c.flatMap(e=>e.subs.map(t=>({t,a:de0(e),cm:e.comum}))),loc=L(x.p.forma.ents.filter(e=>e.op==='corte')),mun=L(de(x,'corte'));
+    // primeiro o que está por dentro, depois as linhas divididas por duas peças; por último as linhas que soltam a peça da chapa, mesmo que tenham ajuste mais fraco
+    const fx=loc.map(({t,a,cm},i)=>({c:mun[i].t,a,b:cm?5e5:cm===false||naBorda(x.p,t)?1e6:0,n:loc.reduce((q,{t:z},j)=>q+(j!==i&&z.closed&&dentroPoli(t.pts[0],z.pts)?1:0),0)})),gr=new Map();
     for(const q of fx){const k=q.b-q.n;if(!gr.has(k))gr.set(k,[]);gr.get(k).push(q)} for(const k of[...gr.keys()].sort((a,b)=>a-b))for(const{a,l}of lotes(gr.get(k),q=>q.a)){const r=l.map(q=>q.c);while(r.length)corta(perto(r),a)} } }
  if(!o.length)return null;
  return['$H','','; Cortes a laser','; GRBL device profile, absolute coords',`; Bounds: X${num(mn[0])} Y${num(mn[1])} to X${num(mx[0])} Y${num(mx[1])}`,'G00 G17 G40 G21 G54','G90','M4',...o,'M9','G1 S0','M5','; return to starting pos','G0 X0Y0','M2',''].join('\n') }
